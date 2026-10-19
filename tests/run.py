@@ -1,5 +1,6 @@
 """Run native addon contracts in Lua 5.1; no WoW client or server is simulated."""
 from pathlib import Path
+import hashlib
 import re
 import struct
 import sys
@@ -21,6 +22,8 @@ def load_addon(runtime):
         if line.endswith(".lua"):
             path = ROOT / line.replace("\\", "/")
             assert path.is_file(), f"Missing TOC file: {path}"
+            if line == "Libs\\HereBeDragons-2.0.lua":
+                runtime.execute((ROOT / "tests/map_library_contract.lua").read_text(encoding="utf-8"))
             chunk, error = loader(path.read_text(encoding="utf-8-sig"), str(path))
             assert chunk is not None, error
             chunk("ElementHousing", namespace)
@@ -63,7 +66,7 @@ acquisition = LuaRuntime(unpack_returned_tuples=True)
 load_addon(acquisition)
 acquisition.execute((ROOT / "tests" / "acquisition.lua").read_text(encoding="utf-8"))
 print(f"Vendor routes and acquisition filters: {acquisition.globals().checks} checks passed.")
-for feature in ("pvp", "housing", "dashboard", "library", "decor_tags", "neighborhood_map", "projects", "merchant"):
+for feature in ("pvp", "housing", "dashboard", "library", "item_details", "waypoints", "vendor_map", "decor_tags", "neighborhood_map", "projects", "merchant"):
     feature_runtime = LuaRuntime(unpack_returned_tuples=True)
     load_addon(feature_runtime)
     if feature == "neighborhood_map":
@@ -165,11 +168,11 @@ else:
 # Validate dependency metadata and the actual packaged TGA assets without another runtime dependency.
 toc = (ROOT / "ElementHousing.toc").read_text(encoding="utf-8")
 assert "## Dependencies: ElvUI\n" in toc
-assert "## OptionalDeps: ElvUI_WindTools, ElvUI_mMediaTag, Auctionator, !KalielsTracker\n" in toc
+assert "## OptionalDeps: ElvUI_WindTools, ElvUI_mMediaTag, Auctionator, !KalielsTracker, TomTom, WaypointUI\n" in toc
 assert "## IconTexture: Interface\\AddOns\\ElementHousing\\Media\\Icon.tga" in toc
 media = (ROOT / "Media.lua").read_text(encoding="utf-8")
 names = re.findall(r"\b(\w+) = true", media.split("EH.brandIcon", 1)[0])
-assets = [ROOT / "Media/Icon.tga"] + [ROOT / "Media/Icons" / f"{name}.tga" for name in names]
+assets = [ROOT / "Media/Icon.tga", ROOT / "Media/VendorPin.tga"] + [ROOT / "Media/Icons" / f"{name}.tga" for name in names]
 for asset in assets:
     data = asset.read_bytes()
     width, height = struct.unpack_from("<HH", data, 12)
@@ -181,8 +184,9 @@ for asset in assets:
 assert len(set(asset.read_bytes() for asset in assets)) == len(assets), "Each glyph must be distinct"
 nmedia_assets = ROOT.parent / "ElvUI_mMediaTag/media/options"
 if nmedia_assets.is_dir():
-    for name in ["housing"] + names:
-        assert (nmedia_assets / f"{name}.tga").is_file(), f"Installed optional glyph is missing: {name}"
+    aliases = dict(re.findall(r'(\w+) = "(\w+)"', media.split("local nmediaIcons", 1)[1].split("}", 1)[0]))
+    for name in names:
+        assert (nmedia_assets / f"{aliases.get(name, name)}.tga").is_file(), f"Installed optional glyph is missing: {name}"
 print(f"Required/optional dependency metadata and {len(assets)} packaged textures: PASS")
 
 # A data import cannot evaluate downloaded expressions, function calls, or duplicate keys.
@@ -198,5 +202,14 @@ for unsafe in ('Sample = { value = os.execute("anything") }', 'Sample = { value 
     else:
         raise AssertionError("Importer accepted executable or ambiguous data")
 print("Literal-only housing-data import: PASS")
+
+# Keep bundled map libraries identical to the reviewed upstream release across Git line-ending settings.
+for name, digest in {
+    "HereBeDragons-2.0.lua": "285d448a5b6108fe20d13e8fcf4f271f3ba55a56ac1a120639ffa9b5fa0a2df1",
+    "HereBeDragons-Pins-2.0.lua": "9008cc5787d63acecc4855b0fb2eb6e5278ced13293334a4aa48498b44ae87cd",
+}.items():
+    data = (ROOT / "Libs" / name).read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(data).hexdigest() == digest, f"Bundled library changed: {name}"
+print("Pinned HereBeDragons sources: PASS")
 
 print("Offline validation only. In-game rendering, actual source availability, and blueprint server replies require client verification.")

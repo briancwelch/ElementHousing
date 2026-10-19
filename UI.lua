@@ -184,7 +184,7 @@ function EH:RenderFilters()
     self:LayoutFilters()
 end
 
--- Display a reusable text-entry dialog for names and copyable blueprint codes.
+-- Display a reusable text-entry dialog for names, copyable links, and blueprint codes.
 function EH:TextDialog(title, initial, accept, readOnly)
     if not self.textDialog then
         local dialog = CreateFrame("Frame", "ElementHousingTextDialog", UIParent, "BackdropTemplate")
@@ -473,6 +473,13 @@ function EH:RenderList()
     self.renderingList = false
 end
 
+-- Build an external item URL only from a public, positive integer item ID.
+function EH:WowheadURL(entry)
+    local id = entry and entry.info and entry.info.itemID
+    if not self:Readable(id) or type(id) ~= "number" or id <= 0 or id >= math.huge or id % 1 ~= 0 then return nil end
+    return "https://www.wowhead.com/item=" .. string.format("%.0f", id)
+end
+
 -- Construct a single interactive native scene and a scrollable information panel.
 function EH:CreateDetails()
     local panel = self.details
@@ -487,7 +494,7 @@ function EH:CreateDetails()
     self.modelHint = self:Label(self.previewArea, ""); self.modelHint:SetPoint("BOTTOM", 0, 8)
     local infoScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
     infoScroll:SetPoint("TOPLEFT", self.previewArea, "BOTTOMLEFT", 2, -12)
-    infoScroll:SetPoint("BOTTOMRIGHT", -30, 78)
+    infoScroll:SetPoint("BOTTOMRIGHT", -30, 111)
     self.detailContent = CreateFrame("Frame", nil, infoScroll); self.detailContent:SetSize(280, 400)
     infoScroll:SetScrollChild(self.detailContent)
     self.detailText = self:Label(self.detailContent, ""); self.detailText:SetPoint("TOPLEFT")
@@ -512,6 +519,11 @@ function EH:CreateDetails()
     self.waypointButton:SetPoint("BOTTOMLEFT", 10, 10); self.waypointButton:SetPoint("BOTTOMRIGHT", -10, 10)
     self.modelReset = self:Button(panel, "Reset view", 110, function() self.modelKey = nil; self:RenderModel() end, "refresh")
     self.modelReset:SetPoint("BOTTOMRIGHT", -10, 43)
+    self.wowheadButton = self:Button(panel, "Copy Wowhead link", 180, function()
+        local url = self:WowheadURL(self.selected)
+        if url then self:TextDialog("Wowhead item link - Ctrl+C to copy", url, nil, true) end
+    end)
+    self.wowheadButton:SetPoint("BOTTOMLEFT", 10, 76); self.wowheadButton:SetPoint("BOTTOMRIGHT", -10, 76)
 end
 
 -- Release model resources on selection changes and when the window closes.
@@ -582,6 +594,7 @@ function EH:RenderDetails()
     if not self.detailName then return end
     local entry = self.selected
     self.detailName:SetText(entry and entry.name or "Select decor")
+    self.wowheadButton:SetEnabled(self:WowheadURL(entry) ~= nil)
     local recipeID = entry and self.recipesByItem and self.recipesByItem[entry.info.itemID]
     self.favoriteButton:SetEnabled(entry ~= nil); self.waypointButton:SetEnabled(entry and entry.sources.vendor or recipeID ~= nil)
     self.waypointButton.text:SetText(entry and entry.sources.vendor and "Vendor waypoint" or recipeID and "Crafting recipe" or "Vendor waypoint")

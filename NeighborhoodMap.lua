@@ -53,7 +53,7 @@ local function Zoom(card, amount)
     map.zoom = nextZoom; EH:RenderHousingInfo()
 end
 
--- Revalidate combat, neighborhood identity, map support, and coordinates at acceptance time.
+-- Revalidate combat, neighborhood identity, map support, and coordinates before navigation.
 function EH:PlaceNeighborhoodWaypoint(point)
     if InCombatLockdown() then self:Notify("Map waypoints are unavailable during combat."); return false end
     local guid = self:Call(C_Housing and C_Housing.GetCurrentNeighborhoodGUID)
@@ -62,28 +62,16 @@ function EH:PlaceNeighborhoodWaypoint(point)
         self:Notify("The neighborhood changed. Choose a point on the current map."); return false
     end
     local location = self:VendorPoint(point.mapID, point.x, point.y)
-    if not location or not C_Map.SetUserWaypoint or not UiMapPoint then self:Notify("This map location cannot accept a user waypoint."); return false end
-    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(location.mapID, location.x, location.y))
-    if self.db.settings.superTrack and C_SuperTrack then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+    local placed, failure = self:SetWaypoint(location, point.label)
+    if not placed then self:Notify(failure); return false end
     self:Notify("Map waypoint set: " .. point.label)
     return true
 end
 
--- Preserve the user's current pin when clicking a map marker, using the existing confirmation setting.
+-- Replace the destination immediately when a current neighborhood marker is clicked.
 function EH:NeighborhoodWaypoint(point)
-    if InCombatLockdown() then self:Notify("Map waypoints are unavailable during combat."); return end
-    if not point or not self:VendorPoint(point.mapID, point.x, point.y) then self:Notify("This map location cannot accept a user waypoint."); return end
-    if self.db.settings.waypointConfirm and self:Call(C_Map and C_Map.HasUserWaypoint) then
-        StaticPopup_Show("ELEMENTHOUSING_MAP_WAYPOINT", nil, nil, point)
-    else self:PlaceNeighborhoodWaypoint(point) end
+    return self:PlaceNeighborhoodWaypoint(point)
 end
-
-StaticPopupDialogs.ELEMENTHOUSING_MAP_WAYPOINT = {
-    text = "Replace your current map waypoint with this neighborhood location?", button1 = ACCEPT, button2 = CANCEL,
-    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-    -- Use the same validation for confirmed and unconfirmed map marker navigation.
-    OnAccept = function(_, point) EH:PlaceNeighborhoodWaypoint(point) end,
-}
 
 -- Create one persistent map viewport and native ElvUI controls per neighborhood card.
 local function CreateMap(card)
@@ -132,7 +120,7 @@ local function Marker(pool, index, parent, vendor)
     if not point then
         point = CreateFrame("Button", nil, parent, "BackdropTemplate"); EH:Skin(point)
         point.fill = point:CreateTexture(nil, "ARTWORK"); point.fill:SetAllPoints()
-        point.fill:SetTexture(vendor and EH:Icon("shop") or E.media.blankTex)
+        point.fill:SetTexture(vendor and EH.vendorMapIcon or E.media.blankTex)
         if not vendor then point.number = EH:Label(point, ""); point.number:SetPoint("CENTER") end
         point:SetScript("OnEnter", Tooltip); point:SetScript("OnLeave", function() GameTooltip:Hide() end)
         point:SetScript("OnClick", function(widget) EH:NeighborhoodWaypoint(widget.destination) end)
@@ -228,7 +216,7 @@ function EH:RenderNeighborhoodMap(card, section, y, width)
             local group = groups[key]
             vendorCount = vendorCount + 1
             local point = Marker(map.vendors, vendorCount, child, true)
-            point.fill:SetTexture(self:Icon("shop"))
+            point.fill:SetTexture(self.vendorMapIcon)
             point.tooltip = table.concat(group.names, "\n") .. string.format("\nKnown vendor location: %.1f, %.1f", group.x * 100, group.y * 100)
                 .. "\nBundled community data; availability may depend on an endeavor or event.\nClick to set a waypoint."
             point.destination = { mapID = section.mapID, x = group.x, y = group.y, label = #group.names > 1 and "Vendor location" or group.names[1], neighborhoodGUID = section.neighborhoodGUID }

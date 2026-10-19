@@ -75,11 +75,15 @@ function EH:BuildOptions()
         open = { type = "execute", name = "Open blueprint library", order = 3, func = function() self:Show("blueprints") end },
     } }
     options.args.waypoints = { type = "group", name = self:IconLabel("teleports", "Vendors"), order = 40, args = {
-        help = { type = "description", order = 0, name = "Select a vendor item and use Vendor waypoint, or right-click its catalog row. Destinations use Blizzard's tracking, recorded merchant visits, then the bundled known-vendor library. Known library vendors work without visiting first. Unlisted vendors can still be learned by opening their shop. Unknown locations preserve your existing pin." },
-        superTrack = self:Setting("superTrack", "Super-track vendor waypoints", "toggle", 1),
-        waypointConfirm = self:Setting("waypointConfirm", "Confirm replacing an existing map waypoint", "toggle", 2),
+        help = { type = "description", order = 0, name = "Select a vendor item and use Vendor waypoint, or right-click its catalog row. Destinations use Blizzard's tracking, recorded merchant visits, then the bundled known-vendor library. Known library vendors work without visiting first. Valid destinations replace the current waypoint immediately. TomTom and Waypoint UI are supported automatically when loaded, including neighborhood map clicks. If both are loaded, TomTom gets a map pin and Waypoint UI handles navigation. Unknown locations preserve your existing pin." },
+        superTrack = self:Setting("superTrack", "Track waypoint navigation", "toggle", 1,
+            "Activate Blizzard navigation and the Waypoint UI marker or TomTom arrow. Disable to place map pins without explicitly switching navigation."),
         merchantOwnedChecks = self:Setting("merchantOwnedChecks", "Show owned decor checkmarks", "toggle", 3,
             "Show a green check on vendor decor icons when your account owns a copy in storage, placed in a house, or awaiting redemption. Enabled by default. Supports WindTools' expanded merchant pages."),
+        vendorWorldMap = self:Setting("vendorWorldMap", "Show vendors on the world map", "toggle", 4,
+            "Show branded vendor pins on zone and continent maps. Hover for names and known coordinates; click to navigate."),
+        vendorMinimap = self:Setting("vendorMinimap", "Show vendors on the minimap", "toggle", 5,
+            "Show nearby vendor pins on the minimap. Known locations require no shop visit. Conditional event and endeavor vendors may not currently be available."),
     } }
     options.args.launcher = { type = "group", name = self:IconLabel("menu", "Launcher and support"), order = 50, args = {
         minimap = self:Setting("minimap", "Show minimap icon", "toggle", 1,

@@ -138,6 +138,8 @@ def main():
     loader = runtime.eval("function(code) return assert(loadstring(code)) end")
     for line in (ROOT / "ElementHousing.toc").read_text(encoding="utf-8").splitlines():
         if line.endswith(".lua"):
+            if line == "Libs\\HereBeDragons-2.0.lua":
+                runtime.execute((ROOT / "tests/map_library_contract.lua").read_text(encoding="utf-8"))
             loader((ROOT / line.replace("\\", "/")).read_text(encoding="utf-8-sig"))("ElementHousing", namespace)
     runtime.globals().EH = namespace
     runtime.execute((ROOT / "tests/dashboard.lua").read_text(encoding="utf-8"))

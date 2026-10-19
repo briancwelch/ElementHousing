@@ -59,20 +59,36 @@ function EH:ReadSources(entry)
     entry.sourceText = type(info.sourceText) == "string" and info.sourceText or ""
     entry.sources, entry.professionIDs = self:ParseSources(entry.sourceText)
     entry.maps, entry.vendorNames, entry.zoneNames, entry.ambiguousZones = {}, {}, {}, {}
+    entry.vendorZones = {}
     entry.currencyTypes, entry.vendorCurrencies = {}, {}
     -- Localized source label lines supplement tracking when its structured target is unavailable.
+    local blockVendors = {}
     for line in self:Plain(entry.sourceText):gmatch("[^\r\n]+") do
         local label, value = line:match("^%s*([^:]+):%s*(.-)%s*$")
         if label and value ~= "" then
+            label = label:match("^%s*(.-)%s*$")
+            local kinds = self:ParseSources(label .. ":")
+            if kinds.drop or kinds.quest or kinds.achievement or kinds.profession then blockVendors = {} end
             for _, word in ipairs(labels.vendor) do
-                local name = self:Plain(_G[word] or word):gsub("%%s", ""):gsub(":", "")
+                local name = self:Plain(_G[word] or word):gsub("%%s", ""):gsub(":", ""):match("^%s*(.-)%s*$")
                 if label:lower() == name:lower() then
-                    entry.vendorName, entry.vendorNames[value] = entry.vendorName or value, true
+                    blockVendors = {}
+                    -- Only plural vendor labels denote comma-separated names; singular names stay intact.
+                    for vendorName in value:gmatch(word == "Vendors" and "[^,]+" or ".+") do
+                        vendorName = vendorName:match("^%s*(.-)%s*$")
+                        if vendorName ~= "" then
+                            entry.vendorName, entry.vendorNames[vendorName] = entry.vendorName or vendorName, true
+                            entry.vendorZones[vendorName] = entry.vendorZones[vendorName] or {}
+                            blockVendors[#blockVendors + 1] = vendorName
+                        end
+                    end
+                    break
                 end
             end
             for _, word in ipairs({ "Zone", "Location", ZONE or "Zone", LOCATION_COLON or "Location" }) do
                 if label:lower() == word:gsub(":", ""):lower() then
                     entry.zoneName, entry.zoneNames[value] = entry.zoneName or value, true
+                    for _, vendorName in ipairs(blockVendors) do entry.vendorZones[vendorName][value] = true end
                 end
             end
         end
@@ -373,32 +389,21 @@ function EH:VendorDestination(entry)
     if library then return library end
     if pending then return nil, "Vendor location is loading. Try again shortly." end
     if invalid then return nil, "This vendor location cannot accept a user waypoint." end
-    return nil, "No native or bundled vendor destination is available. Open the vendor's shop once to learn its location."
+    return nil, "No coordinates are available for this vendor yet. Use Copy Wowhead link to check its location."
 end
 
 -- Place a user waypoint only after rechecking the destination and combat state.
 function EH:PlaceVendorWaypoint(entry)
     local location, reason = self:VendorDestination(entry)
     if not location then self:Notify(reason); return false end
-    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(location.mapID, location.x, location.y))
-    if self.db.settings.superTrack and C_SuperTrack then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+    local placed, failure = self:SetWaypoint(location, location.vendorName or entry.waypointVendorName or entry.name)
+    if not placed then self:Notify(failure); return false end
     self:Notify("Vendor waypoint set: " .. (location.vendorName or entry.waypointVendorName or entry.name))
     if location.source == "library" and location.note then self:Notify("Known vendor note: " .. location.note) end
     return true
 end
 
--- Respect the user's existing map pin, with an optional native confirmation dialog.
+-- Navigate immediately; the shared placement path validates every destination before replacement.
 function EH:VendorWaypoint(entry)
-    local location, reason = self:VendorDestination(entry)
-    if not location then self:Notify(reason); return end
-    if self.db.settings.waypointConfirm and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then
-        StaticPopup_Show("ELEMENTHOUSING_WAYPOINT", nil, nil, entry)
-    else self:PlaceVendorWaypoint(entry) end
+    return self:PlaceVendorWaypoint(entry)
 end
-
-StaticPopupDialogs.ELEMENTHOUSING_WAYPOINT = {
-    text = "Replace your current map waypoint with this decor vendor?", button1 = ACCEPT, button2 = CANCEL,
-    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-    -- Revalidate instead of applying coordinates captured before a map or combat change.
-    OnAccept = function(_, entry) EH:PlaceVendorWaypoint(entry) end,
-}

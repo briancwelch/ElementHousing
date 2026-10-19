@@ -6,12 +6,13 @@ local icons = {
     refresh = true, heart = true, menu = true, tags = true, browser = true, help = true,
 }
 EH.brandIcon = "Interface\\AddOns\\ElementHousing\\Media\\Icon.tga"
+local nmediaIcons = { teleports = "marker", dungeon = "encounter", general = "settings", refresh = "update", heart = "social" }
 
 -- Prefer optional nMediaTag control glyphs; keep every fallback inside ElementHousing.
 function EH:Icon(name)
-    if name ~= "housing" and not icons[name] then return self.brandIcon end
+    if name == "housing" or not icons[name] then return self.brandIcon end
     if C_AddOns.IsAddOnLoaded("ElvUI_mMediaTag") then
-        return "Interface\\AddOns\\ElvUI_mMediaTag\\media\\options\\" .. name .. ".tga"
+        return "Interface\\AddOns\\ElvUI_mMediaTag\\media\\options\\" .. (nmediaIcons[name] or name) .. ".tga"
     end
     return name == "housing" and self.brandIcon or "Interface\\AddOns\\ElementHousing\\Media\\Icons\\" .. name .. ".tga"
 end

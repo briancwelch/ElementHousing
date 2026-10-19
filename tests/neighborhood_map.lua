@@ -41,19 +41,20 @@ map.filter = "owned"; EH:RenderHousingInfo()
 Check(map.visiblePlots == 1 and card.markers[1].plotID == 7, "My plots view uses the account's known house list")
 map.filter = "all"; EH:RenderHousingInfo()
 local old = { mapID = 200, x = .1, y = .1 }; waypoint = old
+local destination = card.markers[1].destination
 card.markers[1].scripts.OnClick(card.markers[1])
-Check(waypoint == old and popup.which == "ELEMENTHOUSING_MAP_WAYPOINT", "Plot navigation preserves the current pin until confirmation")
-combat = true; StaticPopupDialogs.ELEMENTHOUSING_MAP_WAYPOINT.OnAccept(nil, popup.data)
-Check(waypoint == old, "Map navigation confirmation rechecks combat")
+Check(waypoint ~= old and not StaticPopupDialogs.ELEMENTHOUSING_MAP_WAYPOINT, "Plot navigation immediately replaces the current pin without a dialog")
+waypoint = old; combat = true; EH:NeighborhoodWaypoint(destination)
+Check(waypoint == old, "Map navigation still checks combat")
 combat = false; C_Housing.GetCurrentNeighborhoodGUID = function() return "OTHER" end
-StaticPopupDialogs.ELEMENTHOUSING_MAP_WAYPOINT.OnAccept(nil, popup.data)
-Check(waypoint == old, "A delayed confirmation cannot navigate a stale neighborhood snapshot")
+EH:NeighborhoodWaypoint(destination)
+Check(waypoint == old, "A marker cannot navigate a stale neighborhood snapshot")
 C_Housing.GetCurrentNeighborhoodGUID = originalGUID
-StaticPopupDialogs.ELEMENTHOUSING_MAP_WAYPOINT.OnAccept(nil, popup.data)
-Check(waypoint.mapID == 100 and waypoint.x == .12 and supertracked, "Confirmed plot navigation uses public map coordinates")
+EH:NeighborhoodWaypoint(destination)
+Check(waypoint.mapID == 100 and waypoint.x == .12 and supertracked, "Plot navigation uses public map coordinates immediately")
 local originalMap = C_Housing.GetUIMapIDForNeighborhood
 C_Housing.GetUIMapIDForNeighborhood = function() return 2352 end
-waypoint = old; StaticPopupDialogs.ELEMENTHOUSING_MAP_WAYPOINT.OnAccept(nil, popup.data)
+waypoint = old; EH:NeighborhoodWaypoint(destination)
 Check(waypoint == old, "A changed map layout cannot apply old neighborhood coordinates")
 C_Housing.GetUIMapIDForNeighborhood = originalMap
 local canSet = C_Map.CanSetUserWaypointOnMap

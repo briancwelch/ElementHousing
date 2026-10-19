@@ -179,6 +179,7 @@ function EH:ObserveMerchant()
                 x = point and point.x, y = point and point.y, zoneName = mapInfo and self:Plain(mapInfo.name), costs = costs }
         end
     end
+    self:RefreshVendorPins()
     self:ScheduleRefresh()
 end
 

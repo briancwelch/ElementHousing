@@ -1,6 +1,6 @@
 local addonName, EH = ...
 _G.ElementHousing = EH
-EH.name, EH.version = addonName, "2.0.9"
+EH.name, EH.version = addonName, "2.0.10"
 EH.entries, EH.results, EH.byID = {}, {}, {}
 EH.defaults = {
     schema = 2,
@@ -11,7 +11,8 @@ EH.defaults = {
         showTooltips = true, showSource = true, showCounts = true,
         rememberFilters = true, professionMissingOnly = true, includeUnknownProfession = true,
         includeUnknownZone = false, includeSubzones = true, autoZone = true,
-        superTrack = true, waypointConfirm = true, merchantOwnedChecks = true, showAutosaves = false,
+        superTrack = true, merchantOwnedChecks = true, showAutosaves = false,
+        vendorWorldMap = true, vendorMinimap = true,
         blueprintMissingOnly = false, batchSize = 24, minimap = true,
     },
     filters = { ownership = "all", source = "all", zone = "all", profession = "all",
@@ -62,7 +63,7 @@ end
 -- Remove chat markup from metadata used for literal searches and editable labels.
 function EH:Plain(value)
     if type(value) ~= "string" or not self:Readable(value) then return "" end
-    return value:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return value:gsub("|n", "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         :gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", "")
 end
 
@@ -77,6 +78,7 @@ end
 function EH:SetSetting(key, value)
     self.db.settings[key] = value
     if key == "merchantOwnedChecks" then self:HookMerchantChecks(); self:UpdateMerchantChecks() end
+    if key == "vendorWorldMap" or key == "vendorMinimap" then self:RefreshVendorPins() end
     if key == "minimap" and self.dbicon then
         self.db.minimap.hide = not value
         if value then self.dbicon:Show(self.name) else self.dbicon:Hide(self.name) end
@@ -130,6 +132,7 @@ function EH:Initialize()
     self.db = ElementHousingDB
     self:Defaults(self.db, self.defaults)
     self.db.settings.scale, self.db.settings.opacity, self.db.settings.fontSize = nil, nil, nil
+    self.db.settings.waypointConfirm = nil -- Retire the old prompt preference for existing accounts.
     self.db.schema = 2
     if not self.db.settings.rememberFilters then self.db.filters = self:Copy(self.defaults.filters) end
     self.filters = self.db.filters
@@ -139,6 +142,7 @@ function EH:Initialize()
     self:RegisterOptions()
     self:RegisterLauncher()
     self:HookMerchantChecks()
+    self:RefreshVendorPins()
     SLASH_ELEMENTHOUSING1, SLASH_ELEMENTHOUSING2 = "/eh", "/elementhousing"
     -- Keep slash navigation available even when the minimap collector hides an icon.
     SlashCmdList.ELEMENTHOUSING = function(text)
@@ -164,6 +168,8 @@ EH.events:SetScript("OnEvent", function(_, event, ...)
     if not EH.initialized then return end
     EH:MerchantCheckEvent(event)
     if event == "ADDON_LOADED" then return end
+    if event == "PLAYER_ENTERING_WORLD" or event == "NEUTRAL_FACTION_SELECT_RESULT" then EH:RefreshVendorPins(); return end
+    if event == "PLAYER_REGEN_ENABLED" and EH.vendorPinsDeferred then EH:RefreshVendorPins() end
     if EH.housingEvents and EH.housingEvents[event] then EH:HousingEvent(event, ...); return end
     if event == "PLAYER_REGEN_ENABLED" and EH.housingDeferred then
         EH.housingDeferred = nil; EH:RefreshHousingInfo()
@@ -188,6 +194,7 @@ EH.events:SetScript("OnEvent", function(_, event, ...)
         or event == "CURRENCY_DISPLAY_UPDATE" then EH:ScheduleProjectRefresh(); return end
     if event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then EH:ScheduleProjectRefresh() end
     if event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
+        EH:RefreshVendorPins()
         EH:RefreshHousingInfo()
         if EH.db.settings.autoZone and EH.filters.zone == "current" then EH:ApplyFilters(); EH:ScheduleRefresh() end
         return
@@ -199,7 +206,7 @@ EH.events:SetScript("OnEvent", function(_, event, ...)
     end
     EH:ScheduleRefresh()
 end)
-for _, event in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "SKILL_LINES_CHANGED",
+for _, event in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "NEUTRAL_FACTION_SELECT_RESULT", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "SKILL_LINES_CHANGED",
     "TRADE_SKILL_LIST_UPDATE", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
     "MERCHANT_SHOW", "MERCHANT_UPDATE", "MERCHANT_CLOSED", "GET_ITEM_INFO_RECEIVED",
     "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "CURRENCY_DISPLAY_UPDATE",

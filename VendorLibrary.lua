@@ -20,16 +20,20 @@ function EH:ReadLibrarySources(entry)
     local index, seen = Index(), {}
     for name in pairs(entry.vendorNames) do
         local routes = index[self:Plain(name):lower()] or {}
+        local zones = entry.vendorZones and entry.vendorZones[name]
+        local scoped = zones and next(zones)
         local matching, distinct = {}, {}
         for _, route in ipairs(routes) do
             distinct[route.mapID] = true
             local map = self:Call(C_Map and C_Map.GetMapInfo, route.mapID)
             local zone = map and self:Plain(map.name) or route.zone
-            local match = entry.maps[route.mapID] == true
-            for id in pairs(entry.maps) do
-                if self:ZoneMap(id) == self:ZoneMap(route.mapID) then match = true end
+            local match = not scoped and entry.maps[route.mapID] == true
+            if not scoped then
+                for id in pairs(entry.maps) do
+                    if self:ZoneMap(id) == self:ZoneMap(route.mapID) then match = true end
+                end
             end
-            for label in pairs(entry.zoneNames) do
+            for label in pairs(scoped and zones or entry.zoneNames) do
                 if label:lower() == zone:lower() or label:lower() == route.zone:lower() then match = true end
             end
             matching[route] = match

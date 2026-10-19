@@ -5,12 +5,20 @@ local function Decor(id, source)
 end
 
 EH:Initialize()
-Check(#EH.vendorLibrary == 243 and next(EH.db.vendorSources) == nil, "Fresh install loads sourced vendor data without merchant visits")
+Check(#EH.vendorLibrary == 283 and next(EH.db.vendorSources) == nil, "Fresh install loads sourced vendor data without merchant visits")
 for _, route in ipairs(EH.vendorLibrary) do
     maps[route.mapID] = { mapID = route.mapID, name = route.zone, mapType = 3, parentMapID = 1 }
     Check(EH:VendorPoint(route.mapID, route.x, route.y) ~= nil, "Every bundled position is a valid native coordinate")
     Check(route.npcID == nil or route.npcID > 0, "Synthetic upstream IDs are never exposed as NPC IDs")
     Check(route.cost == nil and route.currencyType == nil, "Coordinate data never guesses an inventory or price")
+end
+for index, route in ipairs(EH.vendorLibrary) do
+    local sourced = EH:MakeEntry(Decor(67000 + index, "Vendor: " .. route.name .. "|nZone: " .. route.zone))
+    local found = false
+    for _, candidate in ipairs(sourced.libraryVendors) do
+        if candidate.mapID == route.mapID and candidate.x == route.x and candidate.y == route.y then found = true end
+    end
+    Check(found, "Every bundled vendor resolves from native source text without an observation")
 end
 currentMap, playerPositions[2393] = 2393, { x = .5, y = .5 }
 local entry = EH:MakeEntry(Decor(66000, "Vendor: Dethelin"))
@@ -35,11 +43,11 @@ Check(EH:VendorDestination(entry).x == .51, "An observed merchant route remains 
 EH.db.vendorSources[66000] = nil
 local previous = { mapID = 100, x = .2, y = .3 }; waypoint = previous
 EH:VendorWaypoint(entry)
-Check(waypoint == previous and popup.which == "ELEMENTHOUSING_WAYPOINT", "Library navigation retains current-pin confirmation")
-combat = true; StaticPopupDialogs.ELEMENTHOUSING_WAYPOINT.OnAccept(nil, popup.data)
-Check(waypoint == previous, "Library confirmation rechecks combat")
-combat = false; StaticPopupDialogs.ELEMENTHOUSING_WAYPOINT.OnAccept(nil, popup.data)
-Check(waypoint.mapID == 2393 and waypoint.x == .524 and supertracked, "Confirmed library route uses native waypoint and supertracking APIs")
+Check(waypoint ~= previous and not StaticPopupDialogs.ELEMENTHOUSING_WAYPOINT, "Library navigation immediately replaces the current pin without prompting")
+waypoint = previous; combat = true; EH:VendorWaypoint(entry)
+Check(waypoint == previous, "Library navigation still checks combat")
+combat = false; EH:VendorWaypoint(entry)
+Check(waypoint.mapID == 2393 and waypoint.x == .524 and supertracked, "Library route uses native waypoint and supertracking APIs immediately")
 local canSet = C_Map.CanSetUserWaypointOnMap
 C_Map.CanSetUserWaypointOnMap = function() return false end
 waypoint = previous; EH:VendorWaypoint(entry)
@@ -63,3 +71,31 @@ local alliance = EH:MakeEntry(Decor(66006, "Vendor: Innkeeper Belm"))
 Check(EH:VendorDestination(alliance) == nil, "Opposite-faction library destinations are not chosen automatically")
 UnitFactionGroup = function() return "Alliance" end
 Check(EH:VendorDestination(alliance).mapID == 27, "Eligible faction can use its sourced destination")
+
+local plural = EH:MakeEntry(Decor(66100, "|cff00ff00Vendors: Selfira Ambergrove, Sylvia Hartshorn|r|nZone: Val'sharah"))
+Check(plural.vendorNames["Selfira Ambergrove"] and plural.vendorNames["Sylvia Hartshorn"],
+    "Native escaped newlines and plural labels preserve each seller")
+Check(not plural.vendorNames["Selfira Ambergrove, Sylvia Hartshorn"] and #plural.libraryVendors == 2,
+    "Each seller resolves independently against bundled positions")
+currentMap, playerPositions[641] = 641, { x = .54, y = .72 }
+point = EH:VendorDestination(plural)
+Check(point and point.source == "library" and point.mapID == 641 and point.x == .543,
+    "Unvisited plural vendors choose the nearest supported location")
+EH.filters.vendor = "Sylvia Hartshorn"
+point = EH:VendorDestination(plural)
+Check(point and point.vendorName == "Sylvia Hartshorn" and point.x == .546,
+    "A selected plural seller has its own working waypoint before a visit")
+EH:ResetFilters()
+Check(not next(EH.db.vendorSources), "Escaped and plural catalog sources need no saved merchant observations")
+local repeated = EH:MakeEntry(Decor(66101, "Vendor: Unquestionably Griftah|nZone: Founder's Point\nZone: Razorwind Shores"))
+Check(#repeated.libraryVendors == 2, "One vendor can retain multiple native source zones")
+local scoped = EH:MakeEntry(Decor(66102, "Vendor: Pascal-K1N6|nZone: Founder's Point|nVendor: Someone else|nZone: Mechagon"))
+Check(#scoped.libraryVendors == 1 and scoped.libraryVendors[1].mapID == 2352,
+    "Another merchant's zone cannot redirect an ambiguous vendor")
+local singular = EH:MakeEntry(Decor(66103, "Vendor: Someone, the Merchant|nZone: Val'sharah"))
+Check(singular.vendorNames["Someone, the Merchant"] and not singular.vendorNames.Someone,
+    "A singular vendor's comma remains part of its name")
+local refreshed = EH:MakeEntry(Decor(66104, "Vendor: Throska|nZone: Razorwind Shores"))
+point = EH:VendorDestination(refreshed)
+Check(point and point.source == "library" and point.mapID == 2351 and point.x == .39,
+    "Refreshed coordinates cover previously unlisted merchants without a visit")

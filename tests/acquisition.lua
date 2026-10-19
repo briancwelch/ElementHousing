@@ -28,7 +28,7 @@ locations[30] = nil
 local previous = { mapID = 200, x = 0.2, y = 0.3 }
 waypoint = previous
 EH:VendorWaypoint(EH.byID[30])
-Check(waypoint == previous and messages[#messages]:find("shop once", 1, true), "Missing vendor data preserves the pin and explains how to learn the route")
+Check(waypoint == previous and messages[#messages]:find("Copy Wowhead link", 1, true), "Missing coordinates preserve the pin and offer an item lookup without requiring a visit")
 
 merchantName, merchantGUID = "Dethelin", "Creature-0-1-2-3-250982-000001"
 merchantItems = {
@@ -57,12 +57,12 @@ point = EH:VendorDestination(EH.byID[30])
 Check(point and point.mapID == 100 and point.x == 0.42 and point.vendorName == "Dethelin",
     "Dethelin chair resolves from its observed selling route when native tracking has no map")
 EH:VendorWaypoint(EH.byID[30])
-Check(waypoint == previous and popup.which == "ELEMENTHOUSING_WAYPOINT", "Observed vendor routes retain replacement confirmation")
-combat = true; StaticPopupDialogs.ELEMENTHOUSING_WAYPOINT.OnAccept(nil, popup.data)
-Check(waypoint == previous, "Confirmation rechecks combat for observed routes")
-combat = false; StaticPopupDialogs.ELEMENTHOUSING_WAYPOINT.OnAccept(nil, popup.data)
-Check(waypoint.x == 0.42 and supertracked, "Confirmed observed route creates the vendor waypoint and supertracking")
-Check(messages[#messages]:find("Dethelin", 1, true), "Waypoint confirmation identifies the resolved vendor")
+Check(waypoint ~= previous and waypoint.x == 0.42 and supertracked, "Observed vendor routes immediately replace the waypoint and activate navigation")
+waypoint = previous; combat = true; EH:VendorWaypoint(EH.byID[30])
+Check(waypoint == previous, "Observed routes still check combat before placement")
+combat = false; EH:VendorWaypoint(EH.byID[30])
+Check(waypoint.x == 0.42 and supertracked, "Observed routes resume navigation after combat")
+Check(messages[#messages]:find("Dethelin", 1, true), "Waypoint status identifies the resolved vendor")
 playerPositions[100], merchantItems[1].costs = nil, {}
 EH.events.scripts.OnEvent(EH.events, "MERCHANT_UPDATE"); Drain()
 Check(EH.db.vendorSources[30]["250982:100"].x == 0.42, "Pending player position preserves the verified merchant location")

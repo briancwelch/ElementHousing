@@ -2,14 +2,16 @@
 ## Title: ElementHousing
 ## Notes: An ElvUI housing catalog, themed collections and crafting planner, blueprint library, and neighborhood/house information window.
 ## Author: ElementHousing
-## Version: 2.0.9
+## Version: 2.0.10
 ## SavedVariables: ElementHousingDB
 ## Dependencies: ElvUI
-## OptionalDeps: ElvUI_WindTools, ElvUI_mMediaTag, Auctionator, !KalielsTracker
+## OptionalDeps: ElvUI_WindTools, ElvUI_mMediaTag, Auctionator, !KalielsTracker, TomTom, WaypointUI
 ## IconTexture: Interface\AddOns\ElementHousing\Media\Icon.tga
 
 Libs\LibStub.lua
 Libs\CallbackHandler-1.0.lua
+Libs\HereBeDragons-2.0.lua
+Libs\HereBeDragons-Pins-2.0.lua
 Libs\LibDataBroker-1.1.lua
 Libs\LibDBIcon-1.0.lua
 Core.lua
@@ -20,8 +22,10 @@ Data\Collections.lua
 Data\Recipes.lua
 Filters.lua
 Acquisition.lua
+Waypoints.lua
 Merchant.lua
 VendorLibrary.lua
+VendorMap.lua
 DecorTags.lua
 Catalog.lua
 Crafting.lua

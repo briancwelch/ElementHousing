@@ -35,7 +35,7 @@ Check(EH.db.favorites["decor:42"] and not EH.settingDefinitions.scale and not EH
 Check(EH.broker.icon == EH.brandIcon and EH.brandIcon:find("ElementHousing\\Media\\Icon.tga", 1, true), "All optional combinations use the original branded launcher")
 for _, icon in ipairs({ "housing", "collection", "book", "shop", "teleports", "achievement", "professions", "dungeon", "quest", "general", "colors", "refresh", "heart", "menu", "tags", "browser", "help" }) do
     local resolved = EH:Icon(icon)
-    Check(resolved:find(nmediaLoaded and "ElvUI_mMediaTag" or "ElementHousing\\Media\\", 1, true), "Resolve control artwork for " .. icon)
+    Check(resolved:find(nmediaLoaded and icon ~= "housing" and "ElvUI_mMediaTag" or "ElementHousing\\Media\\", 1, true), "Resolve control artwork for " .. icon)
 end
 Check(EH:Icon("../not-an-icon") == EH.brandIcon, "Unknown glyph names use the owned housing icon")
 local legacy = RenderNativeSidebar({ general = general, ElementHousing = { order = -1, name = EH:Brand() } }, { "general", "ElementHousing" })

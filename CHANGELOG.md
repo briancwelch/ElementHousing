@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.10 - 2026-10-19
+
+- Add branded vendor pins to the world map and minimap, enabled by default with independent visibility settings. Hover for grouped vendor names, coordinates, and conditional availability; click to navigate immediately. Include bundled and observed locations, exclude known opposing-faction vendors, reuse icon frames, and defer map changes requested during combat.
+- Create original cyan-to-purple storefront marker artwork with a dark navy backing and transparent exterior. Use it on world maps, minimaps, and the neighborhood vendor layer. Bundle the unmodified BSD-licensed HereBeDragons 2.18 mapping libraries, with source revision, hashes, and license; ElvUI remains the only required addon.
+- Correct nMediaTag control-icon aliases to available glyphs and retain ElementHousing's housing artwork. Validate all 18 runtime textures and the installed optional glyph paths.
+
+- Add Copy Wowhead link to the lower-right item details. Open the selected item's URL highlighted for Ctrl+C; disable the action when no public item ID is available.
+- Fix vendor matching for Blizzard's escaped newlines and plural Vendors lines. Keep each vendor's zone evidence separate so unrelated sellers cannot redirect ambiguous names.
+- Refresh the MIT-licensed vendor coordinate library from 243 to 283 positions. Known locations work without a merchant visit; missing coordinates offer the Wowhead lookup. Preserve native tracking, observed-route priority, faction checks, and combat guards.
+- Add offline checks for copy-dialog selection/focus, changing or absent item IDs, restricted IDs, plural sellers, mixed newline formats, multiple zones, and unvisited merchants. Record the pinned vendor source and checksums with a reproducible literal-only importer.
+- Add optional TomTom and Waypoint UI support for vendor and neighborhood map destinations. Use temporary TomTom pins, replace the previous ElementHousing pin, and send named navigation directly to Waypoint UI when loaded. With both addons loaded, Waypoint UI handles navigation without invoking its TomTom replacement prompt. Keep the native map pin as a fallback.
+- Replace valid waypoints immediately without confirmation. Remove both replacement dialogs and the old confirmation setting, including existing saved preferences. Keep combat, coordinate, and neighborhood checks. Test optional addon combinations, coordinate units, duplicate pins, provider failures, and immediate replacement.
+
 ## 2.0.9 - 2026-10-08
 
 - Add green ownership checkmarks to vendor decor icons, enabled by default. Toggle them immediately in ElvUI > ElementHousing > Vendors > Show owned decor checkmarks.
