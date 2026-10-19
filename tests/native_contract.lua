@@ -130,6 +130,8 @@ methods.ClearAllPoints = function(self) self.points = {} end
 methods.IsObjectType = function(self, kind) return self.kind == kind end
 methods.GetParent = function(self) return self.parent end
 methods.GetName = function(self) return self.nameID end
+-- Named map pins expose their real name to collectors; anonymous frames expose only a debug identity.
+methods.GetDebugName = function(self) return self.nameID or (self.kind .. tostring(self)) end
 methods.Show = function(self) local changed = not self.shown; self.shown = true; if changed and self.scripts.OnShow then self.scripts.OnShow(self) end end
 methods.Hide = function(self) local changed = self.shown; self.shown = false; if changed and self.scripts.OnHide then self.scripts.OnHide(self) end end
 methods.IsShown = function(self) return self.shown end

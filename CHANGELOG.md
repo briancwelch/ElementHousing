@@ -1,10 +1,13 @@
 # Changelog
 
-## 2.0.10 - 2026-10-19
+## 2.0.11 - 2026-10-19
+
+- Keep vendor markers out of WindTools' addon-button bar by giving them stable map-pin names. Retain the single real ElementHousing launcher. Add a regression check using the installed WindTools collector's actual ignore rules, including repeated pin visibility changes during minimap zoom.
+- Add a 12-48 pixel minimap vendor-icon size slider, defaulting to 22 pixels, and three rendered color variants: Emerald, Amber, and Rose. Retain Cyan / purple as the default. Apply style changes across all map surfaces and update existing markers immediately. Keep independent world-map/minimap on/off controls and preserve disabled layers when size or color changes.
 
 - Add branded vendor pins to the world map and minimap, enabled by default with independent visibility settings. Hover for grouped vendor names, coordinates, and conditional availability; click to navigate immediately. Include bundled and observed locations, exclude known opposing-faction vendors, reuse icon frames, and defer map changes requested during combat.
 - Create original cyan-to-purple storefront marker artwork with a dark navy backing and transparent exterior. Use it on world maps, minimaps, and the neighborhood vendor layer. Bundle the unmodified BSD-licensed HereBeDragons 2.18 mapping libraries, with source revision, hashes, and license; ElvUI remains the only required addon.
-- Correct nMediaTag control-icon aliases to available glyphs and retain ElementHousing's housing artwork. Validate all 18 runtime textures and the installed optional glyph paths.
+- Correct nMediaTag control-icon aliases to available glyphs and retain ElementHousing's housing artwork. Validate all 21 runtime textures and the installed optional glyph paths.
 
 - Add Copy Wowhead link to the lower-right item details. Open the selected item's URL highlighted for Ctrl+C; disable the action when no public item ID is available.
 - Fix vendor matching for Blizzard's escaped newlines and plural Vendors lines. Keep each vendor's zone evidence separate so unrelated sellers cannot redirect ambiguous names.

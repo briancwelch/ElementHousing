@@ -28,9 +28,9 @@ async function writeTexture(source, destination, size) {
 await fs.mkdir(path.join(root, 'Media', 'Icons'), { recursive: true });
 const vendorOnly = process.argv.includes('--vendor-pin-only');
 if (!vendorOnly) await writeTexture(path.join(sources, 'Icon.png'), path.join(root, 'Media', 'Icon.tga'), 256);
-for (const name of (await fs.readdir(sources)).filter(name => name.endsWith('.svg') && (!vendorOnly || name === 'VendorPin.svg')).sort()) {
-    const destination = name === 'VendorPin.svg'
-        ? path.join(root, 'Media', 'VendorPin.tga')
+for (const name of (await fs.readdir(sources)).filter(name => name.endsWith('.svg') && (!vendorOnly || name.startsWith('VendorPin'))).sort()) {
+    const destination = name.startsWith('VendorPin')
+        ? path.join(root, 'Media', name.replace('.svg', '.tga'))
         : path.join(root, 'Media', 'Icons', name.replace('.svg', '.tga'));
     await writeTexture(path.join(sources, name), destination, 64);
 }

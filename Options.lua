@@ -84,7 +84,12 @@ function EH:BuildOptions()
             "Show branded vendor pins on zone and continent maps. Hover for names and known coordinates; click to navigate."),
         vendorMinimap = self:Setting("vendorMinimap", "Show vendors on the minimap", "toggle", 5,
             "Show nearby vendor pins on the minimap. Known locations require no shop visit. Conditional event and endeavor vendors may not currently be available."),
+        vendorMinimapSize = self:Setting("vendorMinimapSize", "Minimap vendor icon size", "range", 6,
+            "Scale minimap vendor markers from 12 to 48 pixels. Default: 22. This does not resize addon launcher buttons.", 12, 48, 1),
+        vendorPinStyle = self:Setting("vendorPinStyle", "Vendor icon color", "select", 7,
+            "Choose the vendor marker color for the world map, minimap, and neighborhood map. Cyan / purple is the default."),
     } }
+    options.args.waypoints.args.vendorPinStyle.values = { brand = "Cyan / purple (default)", emerald = "Emerald", amber = "Amber", rose = "Rose" }
     options.args.launcher = { type = "group", name = self:IconLabel("menu", "Launcher and support"), order = 50, args = {
         minimap = self:Setting("minimap", "Show minimap icon", "toggle", 1,
             "Standard LibDBIcon launcher, compatible with WindTools minimap collectors. Left-click opens the window; right-click opens settings."),

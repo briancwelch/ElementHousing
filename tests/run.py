@@ -72,6 +72,20 @@ for feature in ("pvp", "housing", "dashboard", "library", "item_details", "waypo
     if feature == "neighborhood_map":
         fixture = (ROOT / "tests/dashboard.lua").read_text(encoding="utf-8").split("\nEH:Initialize(); SetupDashboardFixture()", 1)[0]
         feature_runtime.execute(fixture)
+    if feature == "vendor_map":
+        source = ROOT.parent / "ElvUI_WindTools/Modules/Maps/MinimapButtons.lua"
+        if source.is_file():
+            text = source.read_text(encoding="utf-8-sig")
+            settings = text.split("local BuildinIgnoreSettings =", 1)[1].split("\nlocal TexCoordIgnoreList", 1)[0]
+            classifier = text.split("function MB:IsIgnored", 1)[1].split("\nfunction MB:SortButtons", 1)[0]
+            feature_runtime.execute('''
+local MB = {}
+local strsub, strlen, strfind = string.sub, string.len, string.find
+local C_AddOns_IsAddOnLoaded = C_AddOns.IsAddOnLoaded
+local BuildinIgnoreSettings = ''' + settings + '\nfunction MB:IsIgnored' + classifier + '''
+-- Exercise the installed collector rules without running or changing WindTools itself.
+function WindToolsIgnores(frame) return MB:IsIgnored(frame:GetDebugName(), frame) end
+''')
     feature_runtime.execute((ROOT / "tests" / f"{feature}.lua").read_text(encoding="utf-8"))
     print(f"{feature.capitalize()} behavior: {feature_runtime.globals().checks} checks passed.")
 
@@ -172,7 +186,8 @@ assert "## OptionalDeps: ElvUI_WindTools, ElvUI_mMediaTag, Auctionator, !Kaliels
 assert "## IconTexture: Interface\\AddOns\\ElementHousing\\Media\\Icon.tga" in toc
 media = (ROOT / "Media.lua").read_text(encoding="utf-8")
 names = re.findall(r"\b(\w+) = true", media.split("EH.brandIcon", 1)[0])
-assets = [ROOT / "Media/Icon.tga", ROOT / "Media/VendorPin.tga"] + [ROOT / "Media/Icons" / f"{name}.tga" for name in names]
+assets = [ROOT / "Media/Icon.tga"] + sorted((ROOT / "Media").glob("VendorPin*.tga")) + [ROOT / "Media/Icons" / f"{name}.tga" for name in names]
+assert len(list((ROOT / "Media").glob("VendorPin*.tga"))) == 4, "Ship the default vendor pin and three color variants"
 for asset in assets:
     data = asset.read_bytes()
     width, height = struct.unpack_from("<HH", data, 12)

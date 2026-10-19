@@ -1,6 +1,6 @@
 local addonName, EH = ...
 _G.ElementHousing = EH
-EH.name, EH.version = addonName, "2.0.10"
+EH.name, EH.version = addonName, "2.0.11"
 EH.entries, EH.results, EH.byID = {}, {}, {}
 EH.defaults = {
     schema = 2,
@@ -13,6 +13,7 @@ EH.defaults = {
         includeUnknownZone = false, includeSubzones = true, autoZone = true,
         superTrack = true, merchantOwnedChecks = true, showAutosaves = false,
         vendorWorldMap = true, vendorMinimap = true,
+        vendorMinimapSize = 22, vendorPinStyle = "brand",
         blueprintMissingOnly = false, batchSize = 24, minimap = true,
     },
     filters = { ownership = "all", source = "all", zone = "all", profession = "all",
@@ -78,7 +79,10 @@ end
 function EH:SetSetting(key, value)
     self.db.settings[key] = value
     if key == "merchantOwnedChecks" then self:HookMerchantChecks(); self:UpdateMerchantChecks() end
-    if key == "vendorWorldMap" or key == "vendorMinimap" then self:RefreshVendorPins() end
+    if key == "vendorWorldMap" or key == "vendorMinimap" or key == "vendorMinimapSize" or key == "vendorPinStyle" then
+        self:RefreshVendorPins()
+        self:RenderHousingInfo()
+    end
     if key == "minimap" and self.dbicon then
         self.db.minimap.hide = not value
         if value then self.dbicon:Show(self.name) else self.dbicon:Hide(self.name) end

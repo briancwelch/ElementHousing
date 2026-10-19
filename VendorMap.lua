@@ -1,5 +1,12 @@
 local _, EH = ...
 EH.vendorMapIcon = "Interface\\AddOns\\ElementHousing\\Media\\VendorPin.tga"
+local pinCount = 0
+local textures = { brand = "VendorPin", emerald = "VendorPin-Emerald", amber = "VendorPin-Amber", rose = "VendorPin-Rose" }
+
+-- Resolve only bundled style names, retaining the original artwork for missing or invalid preferences.
+function EH:VendorMapTexture()
+    return "Interface\\AddOns\\ElementHousing\\Media\\" .. (textures[self.db.settings.vendorPinStyle] or textures.brand) .. ".tga"
+end
 
 -- Accept finite normalized source coordinates without requiring waypoint support on the map.
 local function Coordinate(value, maximum)
@@ -62,7 +69,9 @@ end
 
 -- Create one reusable, branded icon for each map surface; libraries own positioning and visibility.
 local function Pin(size)
-    local pin = CreateFrame("Button", nil, UIParent)
+    pinCount = pinCount + 1
+    -- Collectors such as WindTools exclude names containing Pin; these are map objects, not launchers.
+    local pin = CreateFrame("Button", "ElementHousingVendorPin" .. pinCount, UIParent)
     pin:SetSize(size, size); pin:SetAlpha(.9); pin:RegisterForClicks("LeftButtonUp")
     pin.icon = pin:CreateTexture(nil, "ARTWORK"); pin.icon:SetAllPoints(); pin.icon:SetTexture(EH.vendorMapIcon)
     pin:SetScript("OnEnter", Tooltip)
@@ -82,6 +91,8 @@ function EH:RefreshVendorPins()
     if not self.initialized then return end
     if InCombatLockdown() then self.vendorPinsDeferred = true; return end
     self.vendorPinsDeferred = nil
+    self.vendorMapIcon = self:VendorMapTexture()
+    local size = self:Clamp(self.db.settings.vendorMinimapSize, 12, 48, 22)
     local pins = LibStub("HereBeDragons-Pins-2.0", true)
     if not pins then return end
     pins:RemoveAllWorldMapIcons(self); pins:RemoveAllMinimapIcons(self)
@@ -91,8 +102,10 @@ function EH:RefreshVendorPins()
     for _, group in ipairs(self:VendorMapGroups()) do
         local pair = self.vendorMapPins[group.key]
         if not pair then
-            pair = { world = Pin(26), mini = Pin(22) }; self.vendorMapPins[group.key] = pair
+            pair = { world = Pin(26), mini = Pin(size) }; self.vendorMapPins[group.key] = pair
         end
+        pair.mini:SetSize(size, size)
+        pair.world.icon:SetTexture(self.vendorMapIcon); pair.mini.icon:SetTexture(self.vendorMapIcon)
         pair.world.group, pair.mini.group = group, group
         if self.db.settings.vendorWorldMap then
             pins:AddWorldMapIconMap(self, pair.world, group.mapID, group.x, group.y, HBD_PINS_WORLDMAP_SHOW_CONTINENT)
