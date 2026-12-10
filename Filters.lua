@@ -4,9 +4,9 @@ EH.professionNames = { [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Ench
     [165] = "Leatherworking", [186] = "Mining", [393] = "Skinning", [197] = "Tailoring",
     [185] = "Cooking", [356] = "Fishing", [794] = "Archaeology" }
 EH.sourceNames = { all = "All sources", vendor = "Vendor", drop = "Drop / encounter",
-    achievement = "Achievement", quest = "Quest", profession = "Profession", unknown = "Unknown / other" }
+    achievement = "Achievement", quest = "Quest", profession = "Profession", unknown = "Unknown / other", untagged = "No Filter" }
 EH.sourceIcons = { all = "collection", vendor = "shop", drop = "dungeon", achievement = "achievement",
-    quest = "quest", profession = "professions", unknown = "help" }
+    quest = "quest", profession = "professions", unknown = "help", untagged = "tags" }
 
 -- Use nMediaTag glyphs for acquisition choices without adding artwork markup to source searches.
 function EH:SourceChoices()
@@ -223,6 +223,16 @@ function EH:MatchesTags(info)
     return true
 end
 
+-- Identify an explicitly empty native tag set; unavailable or restricted metadata stays unknown.
+function EH:HasNoCatalogTags(info)
+    local tags = info.dataTagsByID
+    if not self:Readable(tags) or type(tags) ~= "table" then return false end
+    for _, present in pairs(tags) do
+        if not self:Readable(present) or present then return false end
+    end
+    return true
+end
+
 -- Combine filters without mistaking unverified ownership or sources for an acquisition route.
 function EH:Matches(entry, tokens)
     local f = self.filters
@@ -231,7 +241,9 @@ function EH:Matches(entry, tokens)
     if f.ownership == "owned" and entry.owned == 0 then return false end
     if f.ownership == "stored" and entry.stored == 0 then return false end
     if f.ownership == "favorites" and not self.db.favorites[entry.key] then return false end
-    if f.source ~= "all" and not entry.sources[f.source] then return false end
+    if f.source == "untagged" then
+        if not self:HasNoCatalogTags(entry.info) then return false end
+    elseif f.source ~= "all" and not entry.sources[f.source] then return false end
     if f.vendor and f.vendor ~= "all" and not (entry.vendorNames or {})[f.vendor] and entry.vendorName ~= f.vendor then return false end
     if f.expansion and f.expansion ~= "all" then
         if f.expansion == "unknown" then

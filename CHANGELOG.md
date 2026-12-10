@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.13 - 2026-12-10
+
+- Add the existing acquisition icons to every catalog source subtab, including help for Unknown / other and tags for No Filter. Prefer optional nMediaTag artwork and retain bundled icons when it is absent. Keep native tab selection, ElvUI styling, and automatic wrapping.
+- Publish the 12.1.7 catalog, session-cache, sidebar-color, and pane-divider changes from 2.0.12 together with the tab icons as the stable ElementHousing Updater package.
+- No automated, UI, or in-game tests were run, as requested. The user supplied an in-game screenshot showing the populated 2.0.12 catalog; icon rendering and updater installation remain for user validation.
+
+## 2.0.12 - 2026-12-10
+
+- Target Midnight 12.1.7 (interface 120107). Discover decor from the searcher's complete native source collection, including new patch entries without native filter tags. Never cache an empty initial response as a completed load. Accept opaque realm/server/spawn GUID fields when observing merchants, retaining only the public creature ID.
+- Move acquisition sources to native, ElvUI-skinned top subtabs before Missing here and My professions. Add No Filter for entries whose native catalog tag set is explicitly empty. Keep source selections synchronized with presets, reset, and profession navigation; wrap tabs to fit the window and ElvUI font.
+- Give all 19 sidebar selectors and filter toggles distinct caption/swatch colors, including WoW's friendly NPC green for Vendor. Retain ElvUI fonts, scaling, templates, and borders.
+- Scan the catalog once per UI session and retain it through window closures. Ignore duplicate search callbacks, finish bounded loading batches while hidden, and apply subsequent ownership, item, merchant, and tracking notifications to cached records. Refresh updates cached ownership and pending metadata; a UI reload or relog rebuilds the full catalog.
+- Add saved drag dividers between filters, catalog, and preview, plus a sidebar-width setting. Preserve minimum pane widths, reflow sidebar controls, recalculate visible rows after the list body's dimensions settle, and clip rows to the catalog viewport when shrinking the window.
+- Implementation and source review only. No automated, UI, or in-game tests were run for this update, as requested; client validation is left to the user.
+
 ## 2.0.11 - 2026-10-19
 
 - Keep vendor markers out of WindTools' addon-button bar by giving them stable map-pin names. Retain the single real ElementHousing launcher. Add a regression check using the installed WindTools collector's actual ignore rules, including repeated pin visibility changes during minimap zoom.

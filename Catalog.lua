@@ -204,11 +204,27 @@ function EH:MakeEntry(info)
     return entry
 end
 
+-- Accept only public, positive integral decor IDs from native records and events.
+function EH:CatalogRecordID(id)
+    return self:Readable(id) and type(id) == "number" and id > 0 and id < math.huge and id % 1 == 0
+end
+
+-- Replace one cached record while preserving its position and the current selection.
+function EH:CacheCatalogEntry(info)
+    if not self:Readable(info) or type(info) ~= "table" or not self:CatalogRecordID(info.recordID) then return end
+    if not self:Readable(info.entryType) or info.entryType ~= (Enum.HousingCatalogEntryType.Decor or 1) then return end
+    local previous = self.byID[info.recordID]
+    local entry = self:MakeEntry(info)
+    entry.index = previous and previous.index or (#self.entries + 1)
+    self.entries[entry.index], self.byID[info.recordID] = entry, entry
+    if self.selected and self.selected.info.recordID == info.recordID then self.selected = entry end
+end
+
 -- Create one independent searcher, with all base decor enabled and no Blizzard UI dependency.
 function EH:EnsureSearcher()
     if self.searcher then return true end
     if not C_HousingCatalog or not C_HousingCatalog.CreateCatalogSearcher then
-        self.catalogStatus = "Housing APIs unavailable. ElementHousing requires Midnight 12.1.0+."
+        self.catalogStatus = "Housing APIs unavailable. ElementHousing requires Midnight 12.1.7+."
         return false
     end
     self.searcher = C_HousingCatalog.CreateCatalogSearcher()
@@ -218,51 +234,121 @@ function EH:EnsureSearcher()
     return true
 end
 
--- Read result records in bounded batches; discard stale or hidden-window work.
+-- Scan once per UI session, ignoring duplicate callbacks and finishing even while hidden.
 function EH:ReadResults()
-    if not self.frame or not self.frame:IsShown() then self.dirty = true; return end
-    self.generation = (self.generation or 0) + 1
-    local generation = self.generation
-    local ids = self.searcher:GetCatalogSearchResults() or {}
-    local entries, byID, seen, index = {}, {}, {}, 1
+    if not self.catalogSearchStarted or self.catalogReady or self.readingCatalog then return end
+    local ids = {}
+    -- The source collection includes untagged decor even when native search filters exclude it.
+    local nativeIDs = self:Call(self.searcher.GetAllSearchItems, self.searcher)
+        or self.searcher:GetCatalogSearchResults() or {}
+    -- Snapshot the result array without inspecting nested native values before their guards.
+    for index, id in ipairs(nativeIDs) do ids[index] = id end
+    if #ids == 0 then
+        self.loading, self.catalogStatus = false, "Waiting for Blizzard's decor catalog..."
+        self.dirty = true
+        self:RenderStatus()
+        return
+    end
+    self.readingCatalog = true
+    local seen, index = {}, 1
+    self.catalogIDs = {}
     self.loading = true
-    -- Each scheduled batch checks its identity before publishing data or scheduling more work.
+    -- Batches retain their cursor; native notifications cannot rewind an active scan.
     local function readBatch()
-        if self.generation ~= generation or not self.frame:IsShown() then return end
         local last = math.min(#ids, index + self:Clamp(self.db.settings.batchSize, 8, 64, 24) - 1)
         for i = index, last do
             local id = ids[i]
-            if type(id) == "table" and id.entryType == (Enum.HousingCatalogEntryType.Decor or 1)
-                and not seen[id.recordID] then
+            if self:Readable(id) and type(id) == "table" and self:Readable(id.entryType)
+                and id.entryType == (Enum.HousingCatalogEntryType.Decor or 1)
+                and self:CatalogRecordID(id.recordID) and not seen[id.recordID] then
                 seen[id.recordID] = true
+                self.catalogIDs[id.recordID] = id
                 local info = self:Call(C_HousingCatalog.GetCatalogEntryInfo, id)
-                if info then
-                    local entry = self:MakeEntry(info)
-                    entries[#entries + 1], byID[info.recordID] = entry, entry
-                end
+                if info then self:CacheCatalogEntry(info) end
             end
         end
         index = last + 1
         self.catalogStatus = string.format("Reading decor: %d / %d", math.min(last, #ids), #ids)
-        self:RenderStatus()
+        if self.frame:IsShown() then self:RenderStatus() end
         if index <= #ids then C_Timer.After(0, readBatch)
         else
-            self.entries, self.byID, self.loading, self.catalogStatus = entries, byID, false, nil
-            if self.selected then self.selected = byID[self.selected.info.recordID] end
-            self:IndexCollections(); self:BuildFacets(); self:ApplyFilters(); self:RenderDetails(); self:RenderProjects()
-            if self.dirty then self:ScheduleRefresh() end
+            self.catalogReady, self.readingCatalog, self.loading, self.catalogStatus = true, false, false, nil
+            self:PublishCatalogUpdates()
+            if self.dirty then self:ScheduleRefresh("queued") end
         end
     end
     readBatch()
 end
 
--- Refresh native ownership and source metadata; defer work during combat and while hidden.
+-- Update derived views after a scan or a batch of changed records, without requesting a search.
+function EH:PublishCatalogUpdates()
+    self:IndexCollections(); self:BuildFacets(); self:ApplyFilters()
+    if self.frame and self.frame:IsShown() then self:RenderDetails(); self:RenderProjects() end
+end
+
+-- Apply native notifications to cached records; bulk storage updates only reread ownership.
+function EH:RefreshCachedCatalog()
+    if self.updatingCatalog then return end
+    local updates = self.catalogUpdates or {}
+    self.catalogUpdates = {}
+    for id in pairs(self.catalogIDs or {}) do
+        local entry = self.byID[id]
+        if not entry or (self.metadataDirty and entry.pendingSource) then updates[id] = true end
+    end
+    if self.ownershipDirty then
+        for id in pairs(self.byID) do if updates[id] == nil then updates[id] = false end end
+    end
+    self.dirty, self.metadataDirty, self.ownershipDirty = false, false, false
+    local records = {}
+    for id, metadata in pairs(updates) do records[#records + 1] = { id = id, metadata = metadata } end
+    if #records == 0 then self:ApplyFilters(); return end
+    self.updatingCatalog = true
+    local index = 1
+    -- Changed records share the initial scan's batch limit without reentering its loading state.
+    local function updateBatch()
+        if InCombatLockdown() then
+            for i = index, #records do
+                local record = records[i]
+                if record.metadata then self.catalogUpdates[record.id] = true else self.ownershipDirty = true end
+            end
+            self.updatingCatalog, self.dirty = false, true
+            return
+        end
+        local last = math.min(#records, index + self:Clamp(self.db.settings.batchSize, 8, 64, 24) - 1)
+        for i = index, last do
+            local record = records[i]
+            local info = self:Call(C_HousingCatalog.GetCatalogEntryInfoByRecordID,
+                Enum.HousingCatalogEntryType.Decor or 1, record.id)
+            if info then
+                local entry = self.byID[record.id]
+                if record.metadata or not entry then self:CacheCatalogEntry(info)
+                else
+                    entry.info = info
+                    entry.stored = (info.totalNumStored or 0) + (info.remainingRedeemable or 0)
+                    entry.owned = entry.stored + (info.totalNumPlaced or 0)
+                end
+            end
+        end
+        index = last + 1
+        if index <= #records then C_Timer.After(0, updateBatch)
+        else
+            self.updatingCatalog = false
+            self:PublishCatalogUpdates()
+            if self.dirty then self:ScheduleRefresh("queued") end
+        end
+    end
+    updateBatch()
+end
+
+-- Search once for this session, then serve the cache and apply only queued native changes.
 function EH:RefreshCatalog()
     if not self.frame or not self.frame:IsShown() then self.dirty = true; return end
+    if self.loading or self.updatingCatalog then return end
     if InCombatLockdown() then
         self.dirty, self.catalogStatus = true, "Catalog refresh will resume after combat."
         self:RenderStatus(); return
     end
+    if self.catalogReady then self.catalogStatus = nil; self:RefreshCachedCatalog(); return end
     if not self:EnsureSearcher() then self:RenderStatus(); return end
     if not self.mapNames then
         self.mapNames = {}
@@ -289,11 +375,12 @@ function EH:RefreshCatalog()
     searcher:SetEditorModeContext(nil); searcher:SetSearchText(nil)
     searcher:SetFilteredCategoryID(nil); searcher:SetFilteredSubcategoryID(nil)
     self.tagGroups = C_HousingCatalog.GetAllFilterTagGroups() or {}
+    -- Keep native result notifications active; discovery reads the complete source collection.
     for _, group in ipairs(self.tagGroups) do searcher:SetAllInFilterTagGroup(group.groupID, true) end
     self:RenderStatus()
-    local generation = self.generation
+    self.catalogSearchStarted = true
     searcher:RunSearch()
-    if not searcher:IsSearchInProgress() and self.generation == generation then self:ReadResults() end
+    if not searcher:IsSearchInProgress() then self:ReadResults() end
 end
 
 -- Build source-aware vendor/zone choices and native category/subcategory labels.

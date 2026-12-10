@@ -1,12 +1,12 @@
 local addonName, EH = ...
 _G.ElementHousing = EH
-EH.name, EH.version = addonName, "2.0.11"
+EH.name, EH.version = addonName, "2.0.13"
 EH.entries, EH.results, EH.byID = {}, {}, {}
 EH.defaults = {
     schema = 2,
     settings = {
         width = 1140, height = 720, locked = false,
-        resizable = true, rowHeight = 48, detailsWidth = 330,
+        resizable = true, rowHeight = 48, sidebarWidth = 220, detailsWidth = 330,
         showModels = true, modelHeight = 210, modelRotation = true,
         showTooltips = true, showSource = true, showCounts = true,
         rememberFilters = true, professionMissingOnly = true, includeUnknownProfession = true,
@@ -93,10 +93,22 @@ function EH:SetSetting(key, value)
     if self.frame then self:RenderDetails(); self:RenderBlueprints() end
 end
 
--- Refresh only when an addon view is visible; coalesce native update events.
-function EH:ScheduleRefresh()
+-- Coalesce record updates without discarding or searching the session catalog again.
+function EH:ScheduleRefresh(kind, id, targetType)
+    self.catalogUpdates = self.catalogUpdates or {}
+    if kind == "entry" and self:CatalogRecordID(id) then self.catalogUpdates[id] = true
+    elseif kind == "ownership" then self.ownershipDirty = true
+    elseif kind == "manual" then self.ownershipDirty, self.metadataDirty = true, true
+    elseif kind == "item" or kind == "target" then
+        for _, entry in ipairs(self.entries) do
+            if (kind == "item" and entry.info.itemID == id)
+                or (kind == "target" and entry.targetID == id and entry.targetType == targetType) then
+                self.catalogUpdates[entry.info.recordID] = true
+            end
+        end
+    elseif kind ~= "queued" then self.metadataDirty = true end
     self.dirty = true
-    if self.loading or self.refreshPending or not self.frame or not self.frame:IsShown() then return end
+    if self.loading or self.updatingCatalog or self.refreshPending or not self.frame or not self.frame:IsShown() then return end
     self.refreshPending = true
     C_Timer.After(0.25, function()
         self.refreshPending = false
@@ -187,7 +199,7 @@ EH.events:SetScript("OnEvent", function(_, event, ...)
     if event == "GET_ITEM_INFO_RECEIVED" then
         local itemID, success = ...
         if EH:Readable(itemID) and EH:Readable(success) and EH.requestedItems
-            and EH.requestedItems[itemID] and success then EH:ScheduleRefresh() end
+            and EH.requestedItems[itemID] and success then EH:ScheduleRefresh("item", itemID) end
         if EH:Readable(itemID) and EH:Readable(success) and EH.projectItems and EH.projectItems[itemID] and success then EH:ScheduleProjectRefresh() end
         return
     end
@@ -200,7 +212,17 @@ EH.events:SetScript("OnEvent", function(_, event, ...)
     if event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
         EH:RefreshVendorPins()
         EH:RefreshHousingInfo()
-        if EH.db.settings.autoZone and EH.filters.zone == "current" then EH:ApplyFilters(); EH:ScheduleRefresh() end
+        if EH.db.settings.autoZone and EH.filters.zone == "current" then EH:ApplyFilters() end
+        return
+    end
+    if event == "TRACKABLE_INFO_UPDATE" or event == "CONTENT_TRACKING_UPDATE" then
+        local kind, id = ...
+        if EH:Readable(kind) and kind == (Enum.ContentTrackingType.Decor or 3) then EH:ScheduleRefresh("entry", id) end
+        return
+    end
+    if event == "TRACKING_TARGET_INFO_UPDATE" then
+        local kind, id = ...
+        if EH:Readable(kind) and EH:CatalogRecordID(id) then EH:ScheduleRefresh("target", id, kind) end
         return
     end
     if (event == "HOUSING_STORAGE_UPDATED" or event == "HOUSING_STORAGE_ENTRY_UPDATED")
@@ -208,7 +230,14 @@ EH.events:SetScript("OnEvent", function(_, event, ...)
         and EH.blueprintCode and not EH.blueprintPending and not InCombatLockdown() then
         EH:InspectBlueprint(EH.blueprintCode, EH.blueprintName)
     end
-    EH:ScheduleRefresh()
+    if event == "HOUSING_STORAGE_ENTRY_UPDATED" then
+        local id = ...
+        if EH:Readable(id) and type(id) == "table" and EH:Readable(id.entryType)
+            and id.entryType == (Enum.HousingCatalogEntryType.Decor or 1) then EH:ScheduleRefresh("entry", id.recordID) end
+    elseif event == "HOUSING_STORAGE_UPDATED" then EH:ScheduleRefresh("ownership")
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if EH.dirty then EH:ScheduleRefresh("queued") end
+    else EH:ScheduleRefresh() end
 end)
 for _, event in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "NEUTRAL_FACTION_SELECT_RESULT", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "SKILL_LINES_CHANGED",
     "TRADE_SKILL_LIST_UPDATE", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",

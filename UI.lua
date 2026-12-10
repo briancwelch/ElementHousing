@@ -4,6 +4,67 @@ local placement = { all = "Any placement", indoor = "Indoors", outdoor = "Outdoo
 local sorts = { name = "Name", owned = "Most owned", missing = "Missing first", zone = "Zone", source = "Source" }
 local sizes = { all = "Any size", [65] = "Tiny", [66] = "Small", [67] = "Medium", [68] = "Large", [69] = "Huge" }
 local qualities = { all = "Any quality", [0] = "Poor", [1] = "Common", [2] = "Uncommon", [3] = "Rare", [4] = "Epic", [5] = "Legendary" }
+local sourceOrder = { "all", "vendor", "drop", "achievement", "quest", "profession", "unknown", "untagged" }
+-- Stable semantic accents distinguish every sidebar selector without replacing ElvUI's skin.
+local filterColors = {
+    ownership = { 1.00, 0.82, 0.00 }, zone = { 0.25, 0.78, 0.92 },
+    profession = { 1.00, 0.62, 0.23 }, vendor = { 0.00, 1.00, 0.00 },
+    expansion = { 0.64, 0.52, 1.00 }, currency = { 0.88, 0.74, 0.45 },
+    category = { 0.35, 0.65, 1.00 }, subcategory = { 0.55, 0.82, 1.00 },
+    placement = { 0.23, 0.85, 0.66 }, quality = { 0.78, 0.44, 1.00 },
+    size = { 0.70, 0.85, 0.42 }, culture = { 0.97, 0.52, 0.67 },
+    material = { 0.83, 0.64, 0.50 }, color = { 1.00, 0.43, 0.85 },
+    room = { 0.55, 0.88, 0.80 }, sort = { 0.78, 0.82, 0.90 },
+    tags = { 0.92, 0.70, 0.96 }, customizable = { 1.00, 0.95, 0.62 },
+    hidePvP = { 1.00, 0.36, 0.36 },
+}
+
+-- Pair a colored caption with a persistent swatch, keeping labels readable without color alone.
+function EH:ColorFilter(button, key, title)
+    local color = filterColors[key]
+    if not color then return end
+    if title then title:SetTextColor(color[1], color[2], color[3]) end
+    button.text:SetTextColor(color[1], color[2], color[3])
+    local swatch = button:CreateTexture(nil, "OVERLAY")
+    swatch:SetPoint("TOPLEFT", 1, -1); swatch:SetPoint("BOTTOMLEFT", 1, 1); swatch:SetWidth(3)
+    swatch:SetColorTexture(color[1], color[2], color[3])
+end
+
+-- Use Blizzard's current top-tab template and ElvUI's tab skin on addon-owned controls.
+function EH:CatalogSubtab(parent, label, click)
+    local tab = CreateFrame("Button", nil, parent, "PanelTopTabButtonTemplate")
+    tab:SetText(label); tab.text = tab.Text
+    ElvUI[1]:GetModule("Skins"):HandleTab(tab)
+    tab.text:FontTemplate()
+    -- The window owns responsive tab placement, including display and font changes.
+    tab:UnregisterEvent("DISPLAY_SIZE_CHANGED"); tab:SetScript("OnShow", nil)
+    tab:SetScript("OnClick", click)
+    return tab
+end
+
+-- Create acquisition subtabs in a stable order ahead of the two existing catalog shortcuts.
+function EH:CreateSourceTabs()
+    self.sourceTabBar = CreateFrame("Frame", nil, self.frame)
+    self.sourceTabs = {}
+    local choices = self:SourceChoices()
+    for _, kind in ipairs(sourceOrder) do
+        local key = kind
+        local tab = self:CatalogSubtab(self.sourceTabBar, choices[key], function() self:SetFilter("source", key) end)
+        self.sourceTabs[key] = tab
+    end
+end
+
+-- Keep source selection synchronized with presets, reset, and profession shortcut navigation.
+function EH:RenderSourceTabs()
+    for key, tab in pairs(self.sourceTabs or {}) do
+        if key == self.filters.source then PanelTemplates_SelectTab(tab) else PanelTemplates_DeselectTab(tab) end
+        tab.text:FontTemplate()
+        local color = key == "vendor" and filterColors.vendor or (key == self.filters.source and ElvUI[1].media.rgbvaluecolor)
+        tab.text:SetTextColor(color and color[1] or 1, color and color[2] or 1, color and color[3] or 1)
+        local border = key == self.filters.source and ElvUI[1].media.rgbvaluecolor or ElvUI[1].media.bordercolor
+        if tab.backdrop then tab.backdrop:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1) end
+    end
+end
 
 -- Present predictable, alphabetized native menu choices with a separate all/current shortcut.
 function EH:MenuChoices(choices)
@@ -41,6 +102,7 @@ function EH:FilterControl(parent, key, label, choices)
     end)
     button.text:ClearAllPoints(); button.text:SetPoint("LEFT", 7, 0); button.text:SetWidth(158)
     button.text:SetWordWrap(false)
+    self:ColorFilter(button, key, title)
     self.filterControls[key] = { button = button, choices = choices, title = title }
     self.filterLayout[#self.filterLayout + 1] = { title = title, button = button }
 end
@@ -68,9 +130,8 @@ function EH:CreateFilters(parent)
     scroll:SetPoint("TOPLEFT", 0, -30); scroll:SetPoint("BOTTOMRIGHT", -24, 8)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(196, 1); scroll:SetScrollChild(content)
-    self.filterContent = content
+    self.filterContent, self.filterScroll = content, scroll
     self:FilterControl(content, "ownership", "Collection", function() return ownership end)
-    self:FilterControl(content, "source", "Acquisition source", function() return self:SourceChoices() end)
     self:FilterControl(content, "zone", "Zone", function()
         local values = { all = "All zones", current = "Current zone" }
         for key, name in pairs(self.zones or {}) do values[key] = name end
@@ -119,17 +180,20 @@ function EH:CreateFilters(parent)
     end
     self:FilterControl(content, "sort", "Sort by", function() return sorts end)
     local tags = self:Button(content, "Tags / styles", 176, function(button) self:TagMenu(button) end, "tags")
+    self:ColorFilter(tags, "tags")
     self.filterLayout[#self.filterLayout + 1] = { button = tags }
     local customize = self:Button(content, "Customizable: any", 176, function()
         self:SetFilter("customizable", not self.filters.customizable)
     end)
     self.customizableButton = customize
+    self:ColorFilter(customize, "customizable")
     self.filterLayout[#self.filterLayout + 1] = { button = customize }
     local pvpLabel = self:Label(content, "Hide PvP Decorations")
     local pvp = self:Button(content, "Disabled", 176, function()
         self:SetFilter("hidePvP", not self.filters.hidePvP)
     end)
     self.hidePvPButton = pvp
+    self:ColorFilter(pvp, "hidePvP", pvpLabel)
     self.filterLayout[#self.filterLayout + 1] = { title = pvpLabel, button = pvp }
     local reset = self:Button(content, "Reset filters", 176, function() self:ResetFilters() end, "refresh")
     self.filterLayout[#self.filterLayout + 1] = { button = reset }
@@ -150,23 +214,31 @@ function EH:CreateFilters(parent)
     local help = self:Label(content, 'Search: name:, source:, zone:, vendor:, profession:, id:, culture:, material:, color:, room:.\nUse "quoted phrases" or -exclude. Decor classifications are community tags.')
     help:SetWidth(175); help:SetWordWrap(true)
     self.filterHelp = help
+    -- Native anchor updates can settle after a pane width changes; reflow at the final width.
+    scroll:HookScript("OnSizeChanged", function() self:LayoutFilters() end)
     self:LayoutFilters()
 end
 
 -- Reflow the scrolling sidebar from ElvUI's font metrics so every selector remains reachable.
 function EH:LayoutFilters()
     if not self.filterContent then return end
+    local width = math.max(1, self.filterScroll:GetWidth())
+    self.filterContent:SetWidth(width)
+    local controlWidth = math.max(1, width - 20)
     local y, height = 0, math.max(24, (ElvUI[1].db.general.fontSize or 13) + 12)
     for _, control in ipairs(self.filterLayout) do
         if control.title then
-            control.title:SetWidth(176); control.title:SetWordWrap(true)
+            control.title:SetWidth(controlWidth); control.title:SetWordWrap(true)
             control.title:ClearAllPoints(); control.title:SetPoint("TOPLEFT", 10, -y)
             y = y + control.title:GetStringHeight() + 6
         end
         control.button:ClearAllPoints(); control.button:SetPoint("TOPLEFT", 10, -y)
+        control.button:SetWidth(controlWidth)
+        control.button.text:SetWidth(math.max(1, controlWidth - (control.button.icon and 30 or 14)))
         control.button:SetHeight(height); y = y + height + 12
     end
     self.filterHelp:ClearAllPoints(); self.filterHelp:SetPoint("TOPLEFT", 10, -y)
+    self.filterHelp:SetWidth(controlWidth)
     self.filterContent:SetHeight(y + self.filterHelp:GetStringHeight() + 16)
 end
 
@@ -182,6 +254,7 @@ function EH:RenderFilters()
         self.hidePvPButton.text:SetText(self.filters.hidePvP and "Enabled" or "Disabled")
     end
     self:LayoutFilters()
+    self:RenderSourceTabs()
 end
 
 -- Display a reusable text-entry dialog for names, copyable links, and blueprint codes.
@@ -255,7 +328,7 @@ function EH:CreateWindow()
     local refresh = self:Button(frame, "Refresh", 92, function()
         if self.view == "neighborhood" or self.view == "house" then self:RefreshHousingInfo()
         elseif self.view == "blueprints" then self:RefreshBlueprints()
-        else self:RefreshCatalog() end
+        else self:ScheduleRefresh("manual") end
     end, "refresh")
     refresh:SetPoint("RIGHT", config, "LEFT", -6, 0)
     self.catalogTab = self:Button(frame, "Catalog", 120, function() self:SetView("catalog") end, "collection")
@@ -268,16 +341,18 @@ function EH:CreateWindow()
     self.houseTab:SetPoint("LEFT", self.neighborhoodTab, "RIGHT", 6, 0)
     self.collectionsTab = self:Button(frame, "Collections", 140, function() self:SetView("collections") end, "collection")
     self.collectionsTab:SetPoint("LEFT", self.houseTab, "RIGHT", 6, 0)
-    self.zoneShortcut = self:Button(frame, "Missing here", 140, function()
+    self:CreateSourceTabs()
+    self.zoneShortcut = self:Button(self.sourceTabBar, "Missing here", 140, function()
         self.filters.ownership, self.filters.zone = "missing", "current"
         self:SetView("catalog"); self.scrollOffset = 0; self:ApplyFilters()
     end, "teleports")
     self.zoneShortcut:SetPoint("TOPLEFT", 12, -78)
-    self.professionShortcut = self:Button(frame, "My professions", 150, function() self:BrowseMyProfessions() end, "professions")
+    self.professionShortcut = self:Button(self.sourceTabBar, "My professions", 150, function() self:BrowseMyProfessions() end, "professions")
     self.professionShortcut:SetPoint("LEFT", self.zoneShortcut, "RIGHT", 6, 0)
     self.catalogPanel = CreateFrame("Frame", nil, frame)
     self.catalogPanel:SetPoint("TOPLEFT", 12, -118); self.catalogPanel:SetPoint("BOTTOMRIGHT", -12, 38)
     local sidebar = CreateFrame("Frame", nil, self.catalogPanel, "BackdropTemplate")
+    self.sidebar = sidebar
     self:Skin(sidebar, true); sidebar:SetPoint("TOPLEFT"); sidebar:SetPoint("BOTTOMLEFT"); sidebar:SetWidth(220)
     local filterTitle = self:Label(sidebar, self:IconLabel("tags", "Browse and filter"))
     filterTitle:SetPoint("TOPLEFT", 10, -8)
@@ -304,6 +379,9 @@ function EH:CreateWindow()
     clear:SetPoint("TOPRIGHT", -8, -8)
     self.listBody = CreateFrame("Frame", nil, self.listPanel)
     self.listBody:SetPoint("TOPLEFT", 5, -44); self.listBody:SetPoint("BOTTOMRIGHT", -22, 7)
+    self.listBody:SetClipsChildren(true)
+    -- Recalculate the pool from the body's final dimensions after native anchor resolution.
+    self.listBody:SetScript("OnSizeChanged", function() self:RenderList() end)
     self.listBody:EnableMouseWheel(true)
     -- Wheel scrolling changes a row offset rather than allocating thousands of buttons.
     self.listBody:SetScript("OnMouseWheel", function(_, delta) self:SetScroll((self.scrollOffset or 0) - delta * 3) end)
@@ -321,6 +399,7 @@ function EH:CreateWindow()
     self.emptyLabel:SetPoint("CENTER"); self.emptyLabel:SetWidth(230); self.emptyLabel:SetJustifyH("CENTER")
     self.rows = {}
     self:CreateDetails()
+    self:CreateCatalogSplitters()
     self:CreateBlueprintPanel()
     self:CreateHousingPanels()
     self:CreateProjectsPanel()
@@ -334,11 +413,10 @@ function EH:CreateWindow()
     end)
     self.resizeGrip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); self:SaveGeometry() end)
     frame:HookScript("OnSizeChanged", function() if self.listBody then self:LayoutWindow() end end)
-    -- Hide stops pending catalog batches and releases all transient input/model state.
+    -- Closing retains the session scan/cache and releases only transient input/model state.
     frame:SetScript("OnHide", function()
         frame:StopMovingOrSizing(); self:SaveGeometry()
-        self.generation = (self.generation or 0) + 1
-        self.dirty, self.loading = true, false
+        self:StopPaneDrag()
         self.searchBox:ClearFocus()
         if self.projects then self.projects.search:ClearFocus() end
         if self.textDialog then self.textDialog:Hide() end
@@ -348,17 +426,87 @@ function EH:CreateWindow()
     self.windowReady = true
 end
 
--- Reflow list/details widths and visible row count within the user's chosen dimensions.
-function EH:LayoutWindow()
-    if not self.details then return end
-    self:LayoutNavigation()
-    local width = self:Clamp(self.db.settings.detailsWidth, 240, 460, 330)
-    width = math.min(width, math.max(240, self.frame:GetWidth() * 0.32))
+-- End an active divider drag when released, hidden, locked, or disabled.
+function EH:StopPaneDrag()
+    for _, handle in ipairs(self.catalogSplitters or {}) do
+        handle:SetScript("OnUpdate", nil)
+        handle.startX, handle.startWidth = nil, nil
+    end
+end
+
+-- Add two native mouse drag handles while retaining a minimum width for the catalog.
+function EH:CreateCatalogSplitters()
+    self.catalogSplitters = {}
+    for _, key in ipairs({ "sidebarWidth", "detailsWidth" }) do
+        local setting = key
+        local handle = CreateFrame("Button", nil, self.catalogPanel)
+        handle:SetWidth(8)
+        local pane = setting == "sidebarWidth" and self.sidebar or self.details
+        local side = setting == "sidebarWidth" and "LEFT" or "RIGHT"
+        local edge = setting == "sidebarWidth" and "RIGHT" or "LEFT"
+        handle:SetPoint("TOP" .. side, pane, "TOP" .. edge)
+        handle:SetPoint("BOTTOM" .. side, pane, "BOTTOM" .. edge)
+        local line = handle:CreateTexture(nil, "ARTWORK")
+        line:SetColorTexture(0.55, 0.55, 0.55, 0.7); line:SetWidth(2)
+        line:SetPoint("TOP", 0, -8); line:SetPoint("BOTTOM", 0, 8)
+        handle:SetHighlightTexture(ElvUI[1].media.normTex)
+        handle:GetHighlightTexture():SetVertexColor(0.25, 0.78, 0.92, 0.35)
+        -- Explain the narrow handle without adding permanent text to the catalog.
+        handle:SetScript("OnEnter", function(widget)
+            GameTooltip:SetOwner(widget, "ANCHOR_TOP")
+            GameTooltip:SetText("Drag to resize " .. (setting == "sidebarWidth" and "filters" or "decor preview"))
+            GameTooltip:Show()
+        end)
+        handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- Mouse coordinates are converted into the same ElvUI-scaled units as the panes.
+        handle:SetScript("OnMouseDown", function(widget, button)
+            if button ~= "LeftButton" or self.db.settings.locked or not self.db.settings.resizable then return end
+            widget.startX = GetCursorPosition() / self.catalogPanel:GetEffectiveScale()
+            widget.startWidth = pane:GetWidth()
+            GameTooltip:Hide()
+            -- Keep both neighboring panes inside the catalog while the divider is moving.
+            widget:SetScript("OnUpdate", function(drag)
+                if not IsMouseButtonDown("LeftButton") then self:StopPaneDrag(); return end
+                local x = GetCursorPosition() / self.catalogPanel:GetEffectiveScale()
+                local delta = (x - drag.startX) * (setting == "sidebarWidth" and 1 or -1)
+                local other = setting == "sidebarWidth" and self.details:GetWidth() or self.sidebar:GetWidth()
+                local minimum, maximum = setting == "sidebarWidth" and 190 or 240, setting == "sidebarWidth" and 400 or 460
+                maximum = math.max(minimum, math.min(maximum, self.catalogPanel:GetWidth() - other - 16 - 240))
+                self.db.settings[setting] = self:Clamp(drag.startWidth + delta, minimum, maximum, minimum)
+                self:LayoutCatalogPanes()
+            end)
+        end)
+        handle:SetScript("OnMouseUp", function() self:StopPaneDrag() end)
+        handle:SetScript("OnHide", function() self:StopPaneDrag() end)
+        self.catalogSplitters[#self.catalogSplitters + 1] = handle
+    end
+end
+
+-- Fit all three panes inside the window while preserving the user's preferred widths.
+function EH:LayoutCatalogPanes()
+    local available = self.frame:GetWidth() - 24
+    local sidebarMax = math.max(190, math.min(400, available - 16 - 240 - 240))
+    local sidebarWidth = self:Clamp(self.db.settings.sidebarWidth, 190, sidebarMax, 220)
+    local detailsMax = math.max(240, math.min(460, available - sidebarWidth - 16 - 240))
+    local width = self:Clamp(self.db.settings.detailsWidth, 240, detailsMax, 330)
+    self.sidebar:SetWidth(sidebarWidth)
     self.details:SetWidth(width)
+    self:LayoutFilters()
     if self.favoriteButton then
         self.favoriteButton:SetWidth(math.floor((width - 30) / 2))
         self.modelReset:SetWidth(math.floor((width - 30) / 2))
     end
+    self.emptyLabel:SetWidth(math.max(1, available - sidebarWidth - width - 16 - 40))
+    local enabled = self.db.settings.resizable and not self.db.settings.locked
+    if not enabled then self:StopPaneDrag() end
+    for _, handle in ipairs(self.catalogSplitters or {}) do handle:EnableMouse(enabled) end
+end
+
+-- Reflow list/details widths and visible row count within the user's chosen dimensions.
+function EH:LayoutWindow()
+    if not self.details then return end
+    self:LayoutNavigation()
+    self:LayoutCatalogPanes()
     local modelHeight = math.min(self:Clamp(self.db.settings.modelHeight, 120, 360, 210), math.max(120, self.details:GetHeight() * 0.42))
     if self.previewArea then self.previewArea:SetHeight(modelHeight) end
     if self.blueprintPanel then self:LayoutBlueprints() end
@@ -379,9 +527,20 @@ function EH:LayoutNavigation()
         x = x + width + 6
     end
     local top = y + height + 12
-    self.zoneShortcut:ClearAllPoints(); self.zoneShortcut:SetPoint("TOPLEFT", 12, -top)
-    self.zoneShortcut:SetHeight(height); self.professionShortcut:SetHeight(height)
-    self.catalogPanel:ClearAllPoints(); self.catalogPanel:SetPoint("TOPLEFT", 12, -(top + height + 12)); self.catalogPanel:SetPoint("BOTTOMRIGHT", -12, 38)
+    self.sourceTabBar:ClearAllPoints(); self.sourceTabBar:SetPoint("TOPLEFT", 12, -top)
+    self.sourceTabBar:SetWidth(available)
+    local subtabs = {}
+    for _, key in ipairs(sourceOrder) do subtabs[#subtabs + 1] = self.sourceTabs[key] end
+    subtabs[#subtabs + 1], subtabs[#subtabs + 2] = self.zoneShortcut, self.professionShortcut
+    local sx, sy = 0, 0
+    for _, tab in ipairs(subtabs) do
+        local width = math.min(available, tab.text:GetStringWidth() + (tab.icon and 46 or 28))
+        if sx > 0 and sx + width > available then sx, sy = 0, sy + height + 6 end
+        tab:ClearAllPoints(); tab:SetPoint("TOPLEFT", self.sourceTabBar, "TOPLEFT", sx, -sy); tab:SetSize(width, height)
+        sx = sx + width + 6
+    end
+    self.sourceTabBar:SetHeight(sy + height)
+    self.catalogPanel:ClearAllPoints(); self.catalogPanel:SetPoint("TOPLEFT", 12, -(top + sy + height + 12)); self.catalogPanel:SetPoint("BOTTOMRIGHT", -12, 38)
     local panels = { self.blueprintPanel }
     if self.projects then panels[#panels + 1] = self.projects.root end
     for _, page in pairs(self.infoPages or {}) do panels[#panels + 1] = page.panel end
@@ -435,11 +594,11 @@ end
 
 -- Render a small visible row pool, retaining selection even when it is filtered out.
 function EH:RenderList()
-    if not self.listBody then return end
+    if not self.listBody or not self.rows or self.renderingList then return end
     self.renderingList = true
     local fontHeight = ElvUI[1].db.general.fontSize + 4
     local height = math.max(self:Clamp(self.db.settings.rowHeight, 38, 76, 48), fontHeight * 2 + 16)
-    local count = math.max(1, math.floor(self.listBody:GetHeight() / height))
+    local count = math.max(0, math.floor(math.max(0, self.listBody:GetHeight()) / height))
     count = math.min(count, 60)
     self.visibleRows = count
     self.scrollOffset = self:Clamp(self.scrollOffset or 0, 0, math.max(0, #self.results - count), 0)
@@ -649,6 +808,7 @@ function EH:RenderTabs()
         neighborhood = self.neighborhoodTab, house = self.houseTab, collections = self.collectionsTab }) do
         if key == self.view then tab.text:SetTextColor(color[1], color[2], color[3]) else tab.text:SetTextColor(1, 1, 1) end
     end
+    self:RenderSourceTabs()
 end
 
 -- Switch workspaces without rebuilding controls or carrying a model into information pages.
@@ -656,7 +816,7 @@ function EH:SetView(view)
     self.view = (view == "blueprints" or view == "neighborhood" or view == "house" or view == "collections") and view or "catalog"
     self.catalogPanel:SetShown(self.view == "catalog"); self.blueprintPanel:SetShown(self.view == "blueprints")
     self.projects.root:SetShown(self.view == "collections")
-    self.zoneShortcut:SetShown(self.view == "catalog"); self.professionShortcut:SetShown(self.view == "catalog")
+    self.sourceTabBar:SetShown(self.view == "catalog")
     self:RenderTabs()
     for key, page in pairs(self.infoPages or {}) do page.panel:SetShown(key == self.view) end
     if self.view == "catalog" then self:RenderDetails() else self:ClearModel() end
@@ -664,7 +824,7 @@ function EH:SetView(view)
     if self.frame:IsShown() then
         if self.view == "blueprints" then self:RefreshBlueprints()
         elseif self.view == "neighborhood" or self.view == "house" then self:RefreshHousingInfo()
-        elseif self.dirty or not self.searcher then self:RefreshCatalog() end
+        elseif self.dirty or not self.catalogReady then self:RefreshCatalog() end
     end
     self:RenderStatus()
 end

@@ -25,14 +25,15 @@ function EH:BuildOptions()
                 elvui = { type = "description", order = 0, name = "Font, font size, outline, UI scale, colors, borders, and status-bar textures follow your ElvUI settings." },
                 width = self:Setting("width", "Window width", "range", 3, "The window also supports dragging its bottom-right corner.", 760, 2000, 10),
                 height = self:Setting("height", "Window height", "range", 4, "Dimensions are clamped to the current screen.", 480, 1300, 10),
-                detailsWidth = self:Setting("detailsWidth", "Details width", "range", 5, "Automatically narrows on smaller windows.", 240, 460, 10),
+                detailsWidth = self:Setting("detailsWidth", "Details width", "range", 5, "Drag the divider beside the preview, or set its preferred width here. Automatically fits smaller windows.", 240, 460, 10),
                 locked = self:Setting("locked", "Lock movement and size", "toggle", 6, "Lock the current window position and dimensions."),
                 resizable = self:Setting("resizable", "Enable resize grip", "toggle", 7, "Resize from the bottom-right corner."),
                 reset = { type = "execute", name = "Reset window geometry", order = 8, func = function()
                     self.db.position = nil
-                    for _, key in ipairs({ "width", "height" }) do self.db.settings[key] = self.defaults.settings[key] end
+                    for _, key in ipairs({ "width", "height", "sidebarWidth", "detailsWidth" }) do self.db.settings[key] = self.defaults.settings[key] end
                     if self.frame then self.frame:ClearAllPoints(); self.frame:SetPoint("CENTER"); self:ApplyWindowSettings() end
                 end },
+                sidebarWidth = self:Setting("sidebarWidth", "Filter sidebar width", "range", 9, "Drag the divider beside the filters, or set their preferred width here. The catalog retains a minimum width.", 190, 400, 10),
             } },
             text = { type = "group", name = "Catalog rows", order = 2, args = {
                 rowHeight = self:Setting("rowHeight", "Row height", "range", 1, "Space available to item names and source information.", 38, 76, 2),
@@ -64,8 +65,10 @@ function EH:BuildOptions()
             } },
             performance = { type = "group", name = "Loading", order = 3, args = {
                 batchSize = self:Setting("batchSize", "Records per loading batch", "range", 1,
-                    "Smaller batches reduce frame-time spikes. Loading is deferred until the window opens.", 8, 64, 4),
-                refresh = { type = "execute", name = "Refresh catalog data", order = 2, func = function() self:ScheduleRefresh() end },
+                    "Smaller batches reduce frame-time spikes. The catalog loads once per UI session, starting when the window opens, and stays cached until a UI reload or relog.", 8, 64, 4),
+                refresh = { type = "execute", name = "Refresh cached ownership", order = 2,
+                    desc = "Update ownership and pending metadata without repeating the catalog scan. Reload the UI to rebuild the full catalog.",
+                    func = function() self:ScheduleRefresh("manual") end },
             } },
         } }
     options.args.blueprints = { type = "group", name = self:IconLabel("book", "Blueprints"), order = 30, args = {

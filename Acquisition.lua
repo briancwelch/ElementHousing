@@ -151,7 +151,8 @@ end
 function EH:ObserveMerchant()
     if not self.merchantOpen or InCombatLockdown() or not C_MerchantFrame then return end
     local name, guid = self:Call(UnitName, "npc"), self:Call(UnitGUID, "npc")
-    local npcID = type(guid) == "string" and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-%x+$"))
+    -- 12.1.7 makes realm/server/spawn fields opaque; retain only the public creature ID.
+    local npcID = type(guid) == "string" and tonumber(guid:match("^Creature%-[^%-]+%-[^%-]+%-[^%-]+%-[^%-]+%-(%d+)%-[^%-]+$"))
     if type(name) ~= "string" or name == "" or not npcID then return end
     local mapID = self:ZoneMap(self:Call(C_Map and C_Map.GetBestMapForUnit, "player"))
     local position = mapID and self:Call(C_Map.GetPlayerMapPosition, mapID, "player")
@@ -177,10 +178,10 @@ function EH:ObserveMerchant()
             if not next(costs) and type(previous.costs) == "table" then costs = previous.costs end
             routes[key] = { vendorName = self:Plain(name), mapID = mapID,
                 x = point and point.x, y = point and point.y, zoneName = mapInfo and self:Plain(mapInfo.name), costs = costs }
+            self:ScheduleRefresh("entry", catalog.recordID)
         end
     end
     self:RefreshVendorPins()
-    self:ScheduleRefresh()
 end
 
 -- Merge observed alternatives into source, location, and currency filters without replacing native metadata.
