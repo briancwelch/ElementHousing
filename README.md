@@ -1,4 +1,4 @@
-# ElementHousing 2.0.13
+# ElementHousing 2.0.14
 
 A native Midnight 12.1.7 housing catalog, collection/crafting planner, blueprint library, and neighborhood/house information window. **ElvUI is required.** nMediaTag (`ElvUI_mMediaTag`), WindTools (`ElvUI_WindTools`), Auctionator, Kaliel's Tracker, TomTom, and Waypoint UI are optional. The standard LibStub, CallbackHandler, LibDataBroker, and LibDBIcon launcher libraries are bundled.
 
@@ -36,6 +36,7 @@ Tags match any selected value within the same native group and require a match i
 - **Profession eligibility > My professions**: compare every known profession-only decor item against all primary and secondary professions detected on the current character. Any matching profession route qualifies; unrelated profession-only items are excluded. This works for every profession combination, a single profession, secondary professions, or no learned professions. Skills update when learned or unlearned and are detected separately on each character. Expansion skill lines and native recipe links resolve to their base profession.
 - The **My professions** header shortcut selects **Missing decor**, **Profession** acquisition, and **My professions** eligibility together. It shows known profession rewards for this character, including items with alternative vendor routes, while excluding ordinary vendor rewards and unrelated professions. Other filters still combine with it. The sidebar eligibility filter permits alternative vendor, drop, quest, and achievement acquisition when browsing all sources. Disable **Apply profession restrictions to missing decor only** to filter owned decor too. **No profession-only decor** excludes known profession routes even when their specific profession is unavailable.
 - **Hide PvP Decorations** excludes items with known PvP source labels/tags, PvP achievement categories, or Honor, Conquest, Bloody Token, or Mark of Honor costs. Item names alone never determine PvP status. Decorations with unknown source data remain visible. This toggle combines with every other filter and saves in presets.
+- **Alliance Only**, directly below PvP, hides decor with a native Horde-only item requirement or exclusively known Horde vendors. Shared decor, alternate acquisition routes, and unknown faction data remain visible. Cultural styles and item names do not establish faction restrictions. The toggle defaults off and works with other filters, presets, and reset.
 - Search plain words, `"quoted phrases"`, and `-excluded` words. Search specific fields with `name:`, `source:`, `zone:`, `vendor:`, `profession:`, or `id:`. For example, `zone:"Elwynn Forest" source:vendor -rug`.
 - Reset filters clears the current selections without deleting favorites or presets.
 
@@ -87,7 +88,7 @@ Vendor decor icons show a **green checkmark** when your account owns a stored, p
 
 The same options include **Minimap vendor icon size** (12-48 pixels, default 22) and **Vendor icon color**: **Cyan / purple (default)**, **Emerald**, **Amber**, or **Rose**. Color applies to world-map, minimap, and neighborhood vendor markers. Size/color changes update existing pins without reenabling disabled layers. Map markers are named as pins so WindTools keeps them out of its addon-button bar; only the single ElementHousing launcher is collected. Reload after updating to clear buttons collected by the earlier draft.
 
-The lower-right item details include **Copy Wowhead link**. Click it, then press **Ctrl+C** to copy the selected item's URL from the highlighted dialog. The button is unavailable when Blizzard has not supplied an item ID.
+The lower-right item details include **Copy Wowhead link**. Click it, then press **Ctrl+C** to copy the selected item's URL from the highlighted dialog, which opens above the main window. The button is unavailable when Blizzard has not supplied an item ID.
 
 Waypoints use Blizzard's content-tracking coordinates or a verified merchant visit for the selected decor, then fall back to **283 bundled known vendor positions**. Known vendors work before a shop visit when the catalog supplies their identity but no destination. Catalog source lines support both real newlines and Blizzard's `|n` separators, including comma-separated names under **Vendors:**. A missing preferred-map result also queries the player's map and known source maps. Verified visits on the current map take priority, choosing the nearest visited seller unless a specific vendor is selected. Visit locations are approximate because they record the player's position while the shop is open.
 
@@ -107,7 +108,9 @@ Toggle **Vendors** for bundled neighborhood vendor positions. Vendors sharing a 
 
 ## Development and verification
 
-Version: **2.0.13**. Interface target: **120107** (Midnight 12.1.7). Account-wide saved variable: `ElementHousingDB`. Existing compatible root settings/favorites are preserved; the imported suite is not loaded.
+Version: **2.0.14**. Interface target: **120107** (Midnight 12.1.7). Account-wide saved variable: `ElementHousingDB`. Existing compatible root settings/favorites are preserved; the imported suite is not loaded.
+
+For 2.0.14, the complete offline Lua 5.1 suite passed, including Alliance/PvP combinations, preset migration/reset, Wowhead copy-dialog layering/focus, and all four installed ElvUI/nMediaTag/WindTools integration combinations. Update older native tab and session-cache fixtures to match the released runtime. Actual in-game faction coverage and dialog appearance still require verification after `/reload`; unknown faction data stays visible.
 
 For 2.0.12 and 2.0.13, source review only was performed at the user's request. No test suite, UI automation, or game control was used. The user supplied an in-game screenshot showing the populated 2.0.12 catalog. User validation should cover new patch decor, No Filter and acquisition subtabs/icons, presets/reset, one completed scan across close/reopen, ownership changes, and both dividers/window shrinking at the current ElvUI font and UI scale. Bundled community classifications, collection checklists, and recipe estimates retain their documented import revision; native decor discovery does not depend on membership in those datasets.
 

@@ -126,6 +126,8 @@ local requests = #itemRequests
 entry = EH:MakeEntry(pending); EH:MakeEntry(pending)
 Check(not next(entry.expansionIDs) and #itemRequests == requests + 1, "Uncached expansion stays unknown and requests item data once")
 catalog[#catalog + 1] = pending
+-- Item notifications update known session entries rather than triggering a new catalog scan.
+EH:CacheCatalogEntry(pending)
 itemMetadata[500051] = { expansionID = 10 }
 EH.events.scripts.OnEvent(EH.events, "GET_ITEM_INFO_RECEIVED", 500051, true); Drain()
 Check(EH.byID[51].expansionIDs[10] and EH.expansions["10"] == "The War Within", "Item data notification refreshes expansion choices")

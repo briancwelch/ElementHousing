@@ -1,6 +1,6 @@
 local addonName, EH = ...
 _G.ElementHousing = EH
-EH.name, EH.version = addonName, "2.0.13"
+EH.name, EH.version = addonName, "2.0.14"
 EH.entries, EH.results, EH.byID = {}, {}, {}
 EH.defaults = {
     schema = 2,
@@ -18,7 +18,7 @@ EH.defaults = {
     },
     filters = { ownership = "all", source = "all", zone = "all", profession = "all",
         search = "", sort = "name", placement = "all", quality = "all", size = "all", tags = {},
-        expansion = "all", currency = "all", hidePvP = false,
+        expansion = "all", currency = "all", hidePvP = false, allianceOnly = false,
         culture = "all", material = "all", color = "all", room = "all" },
     favorites = {}, blueprints = {}, presets = {}, vendorSources = {}, craftPlan = {}, reagentChoices = {}, minimap = { minimapPos = 220 },
 }

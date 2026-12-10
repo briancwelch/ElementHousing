@@ -2,7 +2,7 @@
 ## Title: ElementHousing
 ## Notes: An ElvUI housing catalog, themed collections and crafting planner, blueprint library, and neighborhood/house information window.
 ## Author: ElementHousing
-## Version: 2.0.13
+## Version: 2.0.14
 ## SavedVariables: ElementHousingDB
 ## Dependencies: ElvUI
 ## OptionalDeps: ElvUI_WindTools, ElvUI_mMediaTag, Auctionator, !KalielsTracker, TomTom, WaypointUI

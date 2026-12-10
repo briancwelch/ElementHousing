@@ -53,12 +53,12 @@ local function Widget(kind, name, parent)
 end
 -- Store simple rendering state without simulating the Blizzard renderer.
 for _, method in ipairs({ "SetFrameStrata", "SetFrameLevel", "SetFixedFrameStrata", "SetFixedFrameLevel",
-    "SetClampedToScreen", "SetMovable", "SetResizable", "EnableMouse", "EnableMouseWheel",
+    "SetClampedToScreen", "SetClipsChildren", "SetMovable", "SetResizable", "EnableMouse", "EnableMouseWheel",
     "RegisterForClicks", "RegisterForDrag", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor",
     "SetTextInsets", "SetAutoFocus", "SetMaxLetters", "SetFont", "SetJustifyH", "SetWordWrap",
     "SetOrientation", "SetValueStep", "SetObeyStepOnDrag", "SetPreferModelCollisionBounds", "SetModelByFileID",
     "SetOrder", "SetDuration", "SetFromAlpha", "SetToAlpha", "SetStartDelay", "SetToFinalAlpha", "Play", "Stop",
-    "SetTextColor", "SetTexCoord", "SetDesaturated", "SetStatusBarColor", "SetStatusBarTexture" }) do
+    "SetTextColor", "SetColorTexture", "SetTexCoord", "SetDesaturated", "SetStatusBarColor", "SetStatusBarTexture" }) do
     methods[method] = function(self, ...) self["state_" .. method] = { ... } end
 end
 -- Verify native button texture setters require an asset, while Texture:SetTexture can clear it.
@@ -147,7 +147,7 @@ methods.HookScript = function(self, event, callback)
     self.scripts[event] = function(...) if old then old(...) end; callback(...) end
 end
 methods.RegisterEvent = function(self, event) self.events = self.events or {}; self.events[event] = true end
-methods.UnregisterEvent = function(self, event) self.events[event] = nil end
+methods.UnregisterEvent = function(self, event) if self.events then self.events[event] = nil end end
 methods.SetScrollChild = function(self, child) self.scrollChild = child end
 methods.SetFocus = function(self) self.focus = true end
 methods.ClearFocus = function(self) self.focus = false end
@@ -199,8 +199,17 @@ methods.SetItemByID = function(_, id) assert(type(id) == "number") end
 -- Enforce the model template names used by the current native housing preview.
 CreateFrame = function(kind, name, parent, template)
     if kind == "ModelScene" then assert(template == "PanningModelSceneMixinTemplate") end
-    return Widget(kind, name, parent)
+    local frame = Widget(kind, name, parent)
+    if template == "PanelTopTabButtonTemplate" then
+        frame.Text = frame:CreateFontString()
+        -- Native tab text is backed by the template's Text font string.
+        frame.SetText = function(self, text) self.Text:SetText(text) end
+    end
+    return frame
 end
+-- Native tab helpers retain selected state without simulating renderer draw order.
+PanelTemplates_SelectTab = function(tab) tab.selected = true end
+PanelTemplates_DeselectTab = function(tab) tab.selected = false end
 UIParent = Widget("Frame", "UIParent"); UIParent:SetSize(1920, 1080)
 Minimap = Widget("Frame", "Minimap", UIParent)
 GameTooltip = Widget("GameTooltip", "GameTooltip", UIParent)
@@ -278,9 +287,14 @@ C_HousingCatalog = { CreateCatalogSearcher = function()
         for _, info in ipairs(catalog) do ids[#ids + 1] = { recordID = info.recordID, entryType = info.entryType, variantIdentifier = 0 } end
         return ids
     end
+    searcher.GetAllSearchItems = searcher.GetCatalogSearchResults
     return searcher
 end,
     GetCatalogEntryInfo = function(id) for _, info in ipairs(catalog) do if info.recordID == id.recordID then return info end end end,
+    -- Cached notifications reread individual decor through the current native record getter.
+    GetCatalogEntryInfoByRecordID = function(kind, id)
+        for _, info in ipairs(catalog) do if info.entryType == kind and info.recordID == id then return info end end
+    end,
     -- Merchant item IDs resolve through the real catalog identifier contract.
     GetCatalogEntryInfoByItem = function(itemID) for _, info in ipairs(catalog) do if info.itemID == itemID then return info end end end,
     GetAllFilterTagGroups = function() return { { groupID = 1, groupName = "Style", tags = { { tagID = 7, tagName = "Alliance" } } } } end,
@@ -309,6 +323,11 @@ ElvUI = { { Options = { name = "ElvUI", args = {} }, db = { general = { fontSize
         backdropcolor = { 0.08, 0.08, 0.08, 1 }, backdropfadecolor = { 0.08, 0.08, 0.08, 0.4 }, bordercolor = { 0.2, 0.2, 0.2, 1 } },
     Libs = { EP = { RegisterPlugin = function(_, name, fn) pluginCallback = fn; pluginName = name end } },
     ToggleOptions = function(_, path) optionsPath = path end,
+    -- The current catalog tabs use ElvUI's public tab skin through its Skins module.
+    GetModule = function(_, name)
+        assert(name == "Skins")
+        return { HandleTab = function(_, tab) assert(tab.Text); tab.skinned = true end }
+    end,
     UpdateMedia = function() end,
     UIScale = function(self) UIParent:SetScale(self.global.general.UIScale) end,
     global = { general = { UIScale = 1 } },

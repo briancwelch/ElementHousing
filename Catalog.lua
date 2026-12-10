@@ -148,6 +148,7 @@ function EH:ReadSources(entry)
     if entry.zoneName then entry.zoneNames[entry.zoneName] = true end
     self:ReadLibrarySources(entry)
     entry.isPvP = self:IsPvPDecor(entry)
+    entry.isHordeOnly = self:IsHordeOnlyDecor(entry)
     for name in pairs(entry.zoneNames) do
         local zoneIDs = self.mapNames and self.mapNames[name:lower()]
         local identified = false

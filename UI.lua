@@ -16,7 +16,7 @@ local filterColors = {
     material = { 0.83, 0.64, 0.50 }, color = { 1.00, 0.43, 0.85 },
     room = { 0.55, 0.88, 0.80 }, sort = { 0.78, 0.82, 0.90 },
     tags = { 0.92, 0.70, 0.96 }, customizable = { 1.00, 0.95, 0.62 },
-    hidePvP = { 1.00, 0.36, 0.36 },
+    hidePvP = { 1.00, 0.36, 0.36 }, allianceOnly = { 0.20, 0.45, 1.00 },
 }
 
 -- Pair a colored caption with a persistent swatch, keeping labels readable without color alone.
@@ -195,6 +195,13 @@ function EH:CreateFilters(parent)
     self.hidePvPButton = pvp
     self:ColorFilter(pvp, "hidePvP", pvpLabel)
     self.filterLayout[#self.filterLayout + 1] = { title = pvpLabel, button = pvp }
+    local allianceLabel = self:Label(content, "Alliance Only")
+    local alliance = self:Button(content, "Disabled", 176, function()
+        self:SetFilter("allianceOnly", not self.filters.allianceOnly)
+    end)
+    self.allianceOnlyButton = alliance
+    self:ColorFilter(alliance, "allianceOnly", allianceLabel)
+    self.filterLayout[#self.filterLayout + 1] = { title = allianceLabel, button = alliance }
     local reset = self:Button(content, "Reset filters", 176, function() self:ResetFilters() end, "refresh")
     self.filterLayout[#self.filterLayout + 1] = { button = reset }
     local presets = self:Button(content, "Filter presets", 176, function(button)
@@ -253,6 +260,9 @@ function EH:RenderFilters()
     if self.hidePvPButton then
         self.hidePvPButton.text:SetText(self.filters.hidePvP and "Enabled" or "Disabled")
     end
+    if self.allianceOnlyButton then
+        self.allianceOnlyButton.text:SetText(self.filters.allianceOnly and "Enabled" or "Disabled")
+    end
     self:LayoutFilters()
     self:RenderSourceTabs()
 end
@@ -261,7 +271,7 @@ end
 function EH:TextDialog(title, initial, accept, readOnly)
     if not self.textDialog then
         local dialog = CreateFrame("Frame", "ElementHousingTextDialog", UIParent, "BackdropTemplate")
-        dialog:Hide(); dialog:SetSize(480, 132); dialog:SetPoint("CENTER"); dialog:SetFrameStrata("DIALOG")
+        dialog:Hide(); dialog:SetSize(480, 132); dialog:SetPoint("CENTER")
         self:Skin(dialog, false, true)
         dialog.title = self:Label(dialog, ""); dialog.title:SetPoint("TOPLEFT", 14, -14)
         dialog.edit = self:Edit(dialog, 452); dialog.edit:SetMaxLetters(4096); dialog.edit:SetPoint("TOPLEFT", 14, -44)
@@ -278,6 +288,8 @@ function EH:TextDialog(title, initial, accept, readOnly)
         self.textDialog = dialog
     end
     local dialog = self.textDialog
+    -- Keep copy/preset dialogs above the main DIALOG window, including reused dialogs.
+    dialog:SetFrameStrata("FULLSCREEN_DIALOG")
     dialog.title:SetText(title); dialog.edit:SetText(initial or ""); dialog.accept = accept
     dialog.ok:SetShown(not readOnly)
     dialog:Show(); dialog.edit:SetFocus(); dialog.edit:HighlightText()

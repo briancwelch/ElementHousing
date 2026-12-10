@@ -79,6 +79,40 @@ function EH:IsPvPDecor(entry)
     return false
 end
 
+-- Read only public native faction requirements, never faction words in item names or flavor text.
+local function ItemFaction(itemID)
+    if not Number(itemID, 1) or itemID % 1 ~= 0 then return nil end
+    local types, requirements = Enum and Enum.TooltipDataLineType, Enum and Enum.TooltipDataUsageRequirementType
+    if not types or not types.UsageRequirement or not requirements or not requirements.Faction then return nil end
+    local data = EH:Call(C_TooltipInfo and C_TooltipInfo.GetItemByID, itemID)
+    local lines = type(data) == "table" and data.lines
+    if not EH:Readable(lines) or type(lines) ~= "table" then return nil end
+    for _, line in ipairs(lines) do
+        if EH:Readable(line) and type(line) == "table" and EH:Readable(line.type)
+            and line.type == types.UsageRequirement and EH:Readable(line.requirementType)
+            and line.requirementType == requirements.Faction then
+            local text = EH:Plain(line.leftText)
+            if text == (_G.ITEM_REQ_HORDE or "Horde Only") then return "H" end
+            if text == (_G.ITEM_REQ_ALLIANCE or "Alliance Only") then return "A" end
+        end
+    end
+end
+
+-- Hide confirmed Horde restrictions or exclusively Horde vendors; keep shared and unknown routes.
+function EH:IsHordeOnlyDecor(entry)
+    local faction = ItemFaction(entry.info.itemID)
+    if faction then return faction == "H" end
+    if not entry.sources.vendor then return false end
+    for kind in pairs(entry.sources) do if kind ~= "vendor" then return false end end
+    local vendors = {}
+    for _, route in ipairs(entry.libraryVendors or {}) do
+        if route.faction ~= "H" then return false end
+        vendors[route.vendorName] = true
+    end
+    for name in pairs(entry.vendorNames or {}) do if not vendors[name] then return false end end
+    return next(vendors) ~= nil
+end
+
 -- Keep all verified currencies, including the association with their actual vendor.
 function EH:AddCurrency(entry, key, vendorName)
     if type(key) ~= "string" or (key ~= "gold" and not key:match("^currency:%d+$")

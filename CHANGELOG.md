@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.14 - 2026-12-10
+
+- Add an Alliance Only toggle directly below Hide PvP Decorations, using the existing ElvUI sidebar styling. Hide native Horde-only item requirements and decor whose only known acquisition routes are Horde vendors; retain shared decor, alternate routes, and unknown faction data. Default off, combine with other filters, and support saved presets and reset.
+- Open the Wowhead copy-link dialog above the main window every time, including when reused. Preserve highlighted text, Ctrl+C copying, ElvUI styling, and focus cleanup; apply the same fix to the shared preset/blueprint text dialog.
+- Pass the complete offline Lua 5.1 suite, including faction/PvP combinations, presets/reset, dialog layering/focus, and all four installed ElvUI/nMediaTag/WindTools integration combinations. Bring older native tab and session-cache test fixtures up to date. In-game faction coverage and appearance remain for client verification.
+
 ## 2.0.13 - 2026-12-10
 
 - Add the existing acquisition icons to every catalog source subtab, including help for Unknown / other and tags for No Filter. Prefer optional nMediaTag artwork and retain bundled icons when it is absent. Keep native tab selection, ElvUI styling, and automatic wrapping.

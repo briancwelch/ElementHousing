@@ -95,7 +95,7 @@ Check(EH:Show("catalog"), "Window constructs all four tabs")
 Check(not next(requests), "Catalog does not query housing")
 EH.houseTab.scripts.OnClick(EH.houseTab)
 Check(EH.view == "house" and EH.infoPages.house.panel:IsShown() and not EH.catalogPanel:IsShown(), "House tab switches panels")
-Check(not EH.professionShortcut:IsShown() and not EH.infoPages.neighborhood.panel:IsShown(), "Catalog shortcuts hide on House")
+Check(not EH.sourceTabBar:IsShown() and not EH.infoPages.neighborhood.panel:IsShown(), "Catalog shortcut bar hides on House")
 Check(requests.houses == 1 and not requests.favor, "Owned houses load asynchronously before favor requests")
 Contains(Page("house"), "Loading your owned houses...", "Void request does not invent an empty list")
 local first = { houseGUID = "H1", houseName = "First home", ownerName = "Owner", plotID = 0,

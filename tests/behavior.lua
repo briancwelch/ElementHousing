@@ -18,7 +18,7 @@ locations[6] = { status = 0, mapID = 200, x = 0.4, y = 0.6, targetType = 1 }
 
 EH.events.scripts.OnEvent(EH.events, "PLAYER_LOGIN")
 Check(EH.frame == nil, "Login must not create a visible housing window")
-Check(EH.db.schema == 2 and EH.version == "2.0.11", "Fresh native schema and release")
+Check(EH.db.schema == 2 and EH.version == "2.0.14", "Fresh native schema and release")
 Check(EH.professions[755] and EH.professions[186] and not EH.professions[165], "Character is a jewelcrafter/miner")
 Check(pluginName == "ElementHousing" and EH.options.childGroups == "tree", "ElvUI plugin tree registration")
 Check(ElvUI[1].Options.args.ElementHousing == nil, "Wait for ElvUI's plugin callback before inserting options")
@@ -192,15 +192,23 @@ for id = 100, 179 do catalog[#catalog + 1] = Decor(id, "Batched " .. id, "Vendor
 local getter, reads = C_HousingCatalog.GetCatalogEntryInfo, 0
 C_HousingCatalog.GetCatalogEntryInfo = function(id) reads = reads + 1; return getter(id) end
 EH:RefreshCatalog()
+Check(not EH.loading and reads == 0 and #EH.entries == oldCount, "Refresh retains the completed session cache")
+-- Begin a new session scan explicitly; window closure now retains bounded loading work.
+EH.entries, EH.byID, EH.catalogIDs = {}, {}, {}
+EH.catalogReady = false; EH:RefreshCatalog()
 Check(EH.loading and reads == EH.db.settings.batchSize, "Synchronous search callback starts exactly one bounded batch")
 local queued = #timers
 EH:ScheduleRefresh()
 Check(#timers == queued and EH.dirty, "Source notification waits for the active result read")
 EH.frame:Hide(); Drain()
-Check(not EH.loading and #EH.entries == oldCount, "Closing midway cancels all unpublished catalog batches")
+Check(not EH.loading and #EH.entries == 80, "Closing midway lets bounded catalog batches complete")
 catalog, C_HousingCatalog.GetCatalogEntryInfo = originalCatalog, getter
 EH:Show("catalog"); Drain()
-Check(#EH.entries == 6 and not EH.loading, "Reopening resumes a fresh complete catalog load")
+Check(#EH.entries == 80 and not EH.loading, "Reopening retains the completed catalog without another scan")
+-- Restore the original fixture through a separate session scan for the remaining checks.
+EH.entries, EH.byID, EH.catalogIDs = {}, {}, {}
+EH.catalogReady = false; EH:RefreshCatalog(); Drain()
+Check(#EH.entries == 6 and not EH.loading, "A new session discovers the restored native catalog")
 local importedFrame = false
 for _, frame in ipairs(frames) do if frame.nameID and frame.nameID:find("EHX", 1, true) then importedFrame = true end end
 Check(not importedFrame, "No imported suite frames")
@@ -254,6 +262,7 @@ Check(EH:MatchesZone(extra, "300") and not EH:MatchesZone(extra, "400"), "Exact 
 maps[947], maps[946] = { parentMapID = 946 }, { parentMapID = 0 }
 local children = C_Map.GetMapChildrenInfo
 C_Map.GetMapChildrenInfo = function(root, ...) mapRootRequested = root; return children(root, ...) end
+EH.catalogReady = false
 EH:RefreshCatalog(); Drain()
 Check(mapRootRequested == 946, "Index zones from the public root including off-world regions")
 C_Map.GetMapChildrenInfo, EH.mapNames = children, oldMapLookup

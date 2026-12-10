@@ -237,6 +237,7 @@ end
 function EH:Matches(entry, tokens)
     local f = self.filters
     if f.hidePvP and entry.isPvP then return false end
+    if f.allianceOnly and entry.isHordeOnly then return false end
     if f.ownership == "missing" and entry.owned > 0 then return false end
     if f.ownership == "owned" and entry.owned == 0 then return false end
     if f.ownership == "stored" and entry.stored == 0 then return false end
